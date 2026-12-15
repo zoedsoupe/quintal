@@ -20,6 +20,7 @@ defmodule QuintalWeb.HomeLive do
   alias Quintal.Cantos
   alias Quintal.Feed
   alias Quintal.Follows
+  alias Quintal.Identidade
   alias Quintal.Prosas
   alias Quintal.Visitas
 
@@ -31,6 +32,13 @@ defmodule QuintalWeb.HomeLive do
   def mount(_params, _session, socket) do
     sessao = socket.assigns.sessao
     feed = Feed.list(sessao.did, limit: @feed_pagina)
+    canto = Cantos.get(sessao.did)
+
+    meu_avatar =
+      case Identidade.buscar(sessao.did) do
+        {:ok, identidade} -> avatar_url(identidade, canto && canto.avatar)
+        _sem_identidade -> nil
+      end
 
     # prosa nova da vizinhança entra no feed sem refresh (o próprio
     # prosear também transmite: a dedupe por uri absorve o eco)
@@ -45,7 +53,11 @@ defmodule QuintalWeb.HomeLive do
        mencoes: Follows.mencoes(sessao.did),
        tipo: "nota",
        feed: feed,
+       feed_rolado: false,
+       pendentes: [],
        feed_cursor: proxima_pagina(feed),
+       meu_avatar: meu_avatar,
+       meu_nome: (canto && canto.nome) || sessao.handle,
        pais: %{},
        nomes: %{},
        avatars: %{}
@@ -115,6 +127,20 @@ defmodule QuintalWeb.HomeLive do
      |> enriquecer(pagina)}
   end
 
+  def handle_event("feed-rolagem", %{"rolado" => rolado}, socket) do
+    {:noreply, assign(socket, feed_rolado: rolado in [true, "true"])}
+  end
+
+  def handle_event("mostrar-novas", _params, socket) do
+    pendentes = Enum.sort_by(socket.assigns.pendentes, & &1.created_at, {:desc, DateTime})
+
+    {:noreply,
+     socket
+     |> assign(feed: pendentes ++ socket.assigns.feed, pendentes: [])
+     |> enriquecer(pendentes)
+     |> push_event("feed-topo", %{})}
+  end
+
   defp flash_prosear(true = _tirou),
     do: "pronto, sua prosa tá no quintal. os links de instagram, tiktok e shorts ficaram de fora, aqui eles não tocam"
 
@@ -126,6 +152,7 @@ defmodule QuintalWeb.HomeLive do
 
     da_vizinhanca? = prosa.autor_did == eu or Follows.segue?(eu, prosa.autor_did)
     repetida? = Enum.any?(socket.assigns.feed, &(&1.uri == prosa.uri))
+    pendente? = Enum.any?(socket.assigns.pendentes, &(&1.uri == prosa.uri))
 
     # replay da firehose (reconnect, backfill de follow novo) entrega em
     # lote: prepend cego inverte o lote no topo. prosa mais velha que a
@@ -136,10 +163,17 @@ defmodule QuintalWeb.HomeLive do
         [] -> true
       end
 
-    if da_vizinhanca? and not repetida? and mais_nova? do
-      {:noreply, socket |> update(:feed, &[prosa | &1]) |> enriquecer([prosa])}
-    else
-      {:noreply, socket}
+    cond do
+      not da_vizinhanca? or repetida? or pendente? or not mais_nova? ->
+        {:noreply, socket}
+
+      # quem rolou o feed não tem o texto empurrado: a prosa nova
+      # espera quieta na pílula até o gesto de mostrar
+      prosa.autor_did != eu and socket.assigns.feed_rolado ->
+        {:noreply, update(socket, :pendentes, &(&1 ++ [prosa]))}
+
+      true ->
+        {:noreply, socket |> update(:feed, &[prosa | &1]) |> enriquecer([prosa])}
     end
   end
 
@@ -183,6 +217,7 @@ defmodule QuintalWeb.HomeLive do
              colapsada é só a porta pra /prosear. no desktop o card
              inline expande no fluxo do feed --%>
         <.link navigate={~p"/prosear"} class="prosear-atalho">
+          <.avatar src={@meu_avatar} initial={@meu_nome} class="prosear-atalho__avatar" />
           <span class="prosear-atalho__placeholder">como foi seu dia?</span>
         </.link>
 
@@ -201,6 +236,12 @@ defmodule QuintalWeb.HomeLive do
               <.link navigate={~p"/passear"}>passear com o axô</.link>
             </div>
           </.vazio>
+
+          <div :if={@pendentes != []} class="feed__novas-wrap">
+            <button type="button" class="feed__novas" phx-click="mostrar-novas">
+              novas prosas no quintal ↑
+            </button>
+          </div>
 
           <div
             :for={prosa <- @feed}

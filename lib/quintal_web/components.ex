@@ -477,6 +477,7 @@ defmodule QuintalWeb.Components do
     <article
       class={["prosa-card", @class]}
       data-tipo={@tipo}
+      data-prosa-path={is_binary(@path) && @path}
     >
       <p :if={@em_resposta} class="prosa-card__fio">
         em resposta a
@@ -522,9 +523,12 @@ defmodule QuintalWeb.Components do
           <.audio_player audio={@audio} />
         </div>
 
-        <footer :if={is_binary(@path) and @cortou} class="prosa-card__rodape">
-          <.link navigate={@path} class="prosa-card__continua">
+        <footer :if={is_binary(@path)} class="prosa-card__rodape">
+          <.link :if={@cortou} navigate={@path} class="prosa-card__continua">
             continuar lendo
+          </.link>
+          <.link navigate={@path} class="prosa-card__responder">
+            responder
           </.link>
         </footer>
       </div>

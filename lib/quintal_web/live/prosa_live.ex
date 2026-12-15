@@ -271,6 +271,12 @@ defmodule QuintalWeb.ProsaLive do
 
         <article :if={@prosa} class="prosa-pagina">
           <.link
+            navigate={if @sessao, do: ~p"/inicio", else: ~p"/canto/#{@handle}"}
+            class="prosa-pagina__voltar"
+          >
+            ← voltar
+          </.link>
+          <.link
             :if={@mae}
             navigate={prosa_path(@mae.uri, @mae.autor.handle)}
             class="prosa-pagina__mae"

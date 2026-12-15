@@ -570,7 +570,34 @@ const FeedNovidade = {
     } catch {
       this.visto = null;
     }
+    this.roladoAnterior = null;
+    this.rolagemPendente = false;
+
+    // só avisa o servidor quando o booleano "rolou o feed" muda: sem
+    // um evento de rede por pixel de rolagem
+    this.aoRolar = () => {
+      if (this.rolagemPendente) return;
+      this.rolagemPendente = true;
+
+      requestAnimationFrame(() => {
+        this.rolagemPendente = false;
+        if (!this.el.isConnected) return;
+
+        const rolado = window.scrollY > 180;
+        if (rolado !== this.roladoAnterior) {
+          this.roladoAnterior = rolado;
+          this.pushEvent("feed-rolagem", { rolado });
+        }
+      });
+    };
+
+    window.addEventListener("scroll", this.aoRolar, { passive: true });
+    this.handleEvent("feed-topo", () => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
     this.marca();
+    this.aoRolar();
   },
 
   // o remendo do liveview some com o separador (ele não existe no dom
@@ -580,6 +607,7 @@ const FeedNovidade = {
   },
 
   destroyed() {
+    window.removeEventListener("scroll", this.aoRolar);
     try {
       localStorage.setItem(this.chave, new Date().toISOString());
     } catch {}
@@ -701,8 +729,151 @@ document.addEventListener("keydown", (e) => {
   });
 });
 
-// data-confirm: phoenix_html ja cobre (confirma e cancela o phx-click
-// no cancel). um listener proprio aqui mostrava o dialogo duas vezes.
+// prosa-card: o card inteiro é a porta da prosa. clicar no corpo (sem
+// selecionar texto, sem modificador, fora de controles) segue o link
+// interno com o clique de verdade, então a navegação registrada do
+// LiveView continua valendo sem reload completo
+document.addEventListener("click", (e) => {
+  const card = e.target.closest?.(".prosa-card[data-prosa-path]");
+  if (!card || e.defaultPrevented) return;
+  if (window.getSelection()?.toString()) return;
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+
+  const interativo = e.target.closest?.(
+    "a, button, input, textarea, select, label, summary, audio, video, .audio, .prosa-card__imagens img",
+  );
+  if (interativo) return;
+
+  const link =
+    card.querySelector("a.prosa-card__tempo-link") || card.querySelector("a.prosa-card__responder");
+  if (link) link.click();
+});
+
+// lightbox: imagem do card ou da página ampliada num <dialog> nativo.
+// o mesmo dialog é reaproveitado entre cliques; fechar é escape,
+// backdrop ou o botão do canto
+const abrirLightbox = (img) => {
+  let dialog = document.querySelector("dialog.lightbox");
+
+  if (!dialog) {
+    dialog = document.createElement("dialog");
+    dialog.className = "lightbox";
+    dialog.setAttribute("aria-label", "imagem ampliada");
+
+    const fechar = document.createElement("button");
+    fechar.type = "button";
+    fechar.className = "lightbox__fechar";
+    fechar.setAttribute("aria-label", "fechar imagem");
+    fechar.textContent = "×";
+    fechar.addEventListener("click", () => dialog.close());
+
+    const figura = document.createElement("figure");
+    figura.className = "lightbox__figura";
+
+    const grande = document.createElement("img");
+    grande.className = "lightbox__img";
+
+    const legenda = document.createElement("figcaption");
+    legenda.className = "lightbox__legenda";
+
+    figura.append(grande, legenda);
+    dialog.append(fechar, figura);
+    dialog.addEventListener("click", (e) => {
+      if (e.target === dialog) dialog.close();
+    });
+    document.body.appendChild(dialog);
+  }
+
+  const grande = dialog.querySelector(".lightbox__img");
+  const legenda = dialog.querySelector(".lightbox__legenda");
+  grande.src = img.currentSrc || img.src;
+  grande.alt = img.alt || "";
+  legenda.textContent = img.alt || "";
+  legenda.hidden = !img.alt;
+
+  if (!dialog.open) dialog.showModal();
+};
+
+document.addEventListener("click", (e) => {
+  const img = e.target.closest?.(".prosa-card__imagens img, .prosa-pagina__imagens img");
+  if (img) abrirLightbox(img);
+});
+
+// confirmação temática: o data-confirm continua funcionando em TODO
+// lugar (phoenix_html, phx-click, links), mas com a cara do quintal no
+// lugar do window.confirm. a interceptação é na fase de captura, antes
+// dos handlers do LiveView e do phoenix_html; depois do "sim" o
+// atributo some por um instante para o clique sintético não abrir um
+// segundo diálogo
+const abrirConfirmacao = (mensagem) =>
+  new Promise((resolve) => {
+    const dialog = document.createElement("dialog");
+    dialog.className = "confirmacao";
+    dialog.setAttribute("aria-modal", "true");
+
+    const texto = document.createElement("p");
+    texto.className = "confirmacao__texto";
+    texto.textContent = mensagem;
+
+    const acoes = document.createElement("div");
+    acoes.className = "confirmacao__acoes";
+
+    const cancelar = document.createElement("button");
+    cancelar.type = "button";
+    cancelar.className = "confirmacao__botao confirmacao__botao--cancelar";
+    cancelar.textContent = "cancelar";
+
+    const confirmar = document.createElement("button");
+    confirmar.type = "button";
+    confirmar.className = "confirmacao__botao confirmacao__botao--confirmar";
+    confirmar.textContent = "confirmar";
+
+    acoes.append(cancelar, confirmar);
+    dialog.append(texto, acoes);
+    document.body.appendChild(dialog);
+
+    let resultado = false;
+    let fechando = false;
+
+    const fechar = (valor) => {
+      if (fechando) return;
+      fechando = true;
+      resultado = valor;
+      dialog.close();
+    };
+
+    cancelar.addEventListener("click", () => fechar(false));
+    confirmar.addEventListener("click", () => fechar(true));
+    dialog.addEventListener("click", (e) => {
+      if (e.target === dialog) fechar(false);
+    });
+    dialog.addEventListener("close", () => {
+      dialog.remove();
+      resolve(resultado);
+    });
+
+    dialog.showModal();
+    cancelar.focus();
+  });
+
+document.addEventListener(
+  "click",
+  async (e) => {
+    const alvo = e.target.closest?.("[data-confirm]");
+    if (!alvo) return;
+
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    const msg = alvo.getAttribute("data-confirm");
+    if (!(await abrirConfirmacao(msg))) return;
+
+    alvo.removeAttribute("data-confirm");
+    alvo.click();
+    alvo.setAttribute("data-confirm", msg);
+  },
+  true,
+);
 
 // o player de áudio tem controles próprios dentro do card de leitura
 
