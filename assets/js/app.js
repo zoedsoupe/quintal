@@ -879,9 +879,11 @@ document.addEventListener(
 
 // LeroRecorder: o lero e a prosa falada. um botao, dois estados:
 // parado ("fala ai...") -> gravando (cronometro, "pronto?" para). parar
-// NAO proseia: o blob entra no input de arquivo do form (DataTransfer) e
-// o anexo aparece como os outros. quem decide se publica e o botao de
-// prosear — quem gravou 40s de lero ainda quer ouvir antes de mandar
+// NAO proseia: o blob entra no input de arquivo do form (DataTransfer)
+// e um preview inline aparece com "regravar". quem decide se publica e
+// o botao de prosear — quem gravou 40s de lero ainda quer ouvir antes
+// de mandar. durante a gravacao, um AnalyserNode move as barrinhas no
+// ritmo da voz (sem quebrar nada se o AudioContext nao rolar)
 const LeroRecorder = {
   mounted() {
     this.botao = this.el.querySelector(".lero__botao");
@@ -889,7 +891,23 @@ const LeroRecorder = {
     this.tempo = this.el.querySelector(".lero__tempo");
     this.erro = this.el.querySelector(".lero__erro");
     this.input = this.el.querySelector("input[type=file]");
+    this.ondas = this.el.querySelector(".lero__ondas");
+    this.barras = Array.from(this.el.querySelectorAll(".lero__barra"));
+    this.preview = this.el.querySelector(".lero__preview");
+    this.previewAudio = this.el.querySelector(".lero__preview-audio");
+    this.regravar = this.el.querySelector(".lero__regravar");
     this.estado = "parado";
+
+    this.regravar?.addEventListener("click", () => this.limpaGravacao());
+
+    this.handleEvent("composer-publicado", () => {
+      this.limpaPreview();
+      this.estado = "parado";
+      this.rotulo.textContent = "fala aí...";
+      this.tempo.hidden = true;
+      this.el.classList.remove("lero--gravando");
+      if (this.botao) this.botao.hidden = false;
+    });
 
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       this.botao.disabled = true;
@@ -905,6 +923,13 @@ const LeroRecorder = {
 
   destroyed() {
     clearInterval(this.cronometro);
+    this.destruido = true;
+    try {
+      if (this.recorder && this.recorder.state !== "inactive") this.recorder.stop();
+    } catch {}
+    this.recorder?.stream?.getTracks().forEach((t) => t.stop());
+    this.desligaNivel();
+    this.limpaPreview();
   },
 
   async grava() {
@@ -931,6 +956,8 @@ const LeroRecorder = {
     this.recorder.addEventListener("stop", () => this.envia());
     this.recorder.start();
 
+    this.ligaNivel(stream);
+
     this.segundos = 0;
     this.tempo.textContent = "0:00";
     this.tempo.hidden = false;
@@ -946,13 +973,68 @@ const LeroRecorder = {
     this.el.classList.add("lero--gravando");
   },
 
+  ligaNivel(stream) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (this.ondas) this.ondas.hidden = false;
+
+    if (!Ctx) {
+      this.el.classList.add("lero--ondas-pulso");
+      return;
+    }
+
+    try {
+      this.audioCtx = new Ctx();
+      this.fonteNivel = this.audioCtx.createMediaStreamSource(stream);
+      this.analisador = this.audioCtx.createAnalyser();
+      this.analisador.fftSize = 64;
+      this.fonteNivel.connect(this.analisador);
+      this.frequencias = new Uint8Array(this.analisador.frequencyBinCount);
+
+      const passo = Math.max(
+        1,
+        Math.floor(this.frequencias.length / Math.max(1, this.barras.length)),
+      );
+      const desenha = () => {
+        this.analisador.getByteFrequencyData(this.frequencias);
+        this.barras.forEach((barra, i) => {
+          const valor = this.frequencias[i * passo] || 0;
+          const altura = 0.2 + (valor / 255) * 0.8;
+          barra.style.transform = `scaleY(${altura.toFixed(3)})`;
+        });
+        this.raf = requestAnimationFrame(desenha);
+      };
+      this.raf = requestAnimationFrame(desenha);
+    } catch {
+      this.el.classList.add("lero--ondas-pulso");
+    }
+  },
+
+  desligaNivel() {
+    if (this.raf) {
+      cancelAnimationFrame(this.raf);
+      this.raf = null;
+    }
+    try {
+      this.audioCtx?.close();
+    } catch {}
+    this.audioCtx = null;
+    this.analisador = null;
+    this.fonteNivel = null;
+    if (this.ondas) this.ondas.hidden = true;
+    this.barras.forEach((barra) => barra.style.removeProperty("transform"));
+    this.el.classList.remove("lero--ondas-pulso");
+  },
+
   para() {
     clearInterval(this.cronometro);
-    this.recorder.stop();
-    this.recorder.stream.getTracks().forEach((t) => t.stop());
+    this.desligaNivel();
+    if (this.recorder?.state === "recording") this.recorder.stop();
+    this.recorder?.stream?.getTracks().forEach((t) => t.stop());
   },
 
   envia() {
+    if (this.destruido) return;
+
     this.tempo.hidden = true;
     this.estado = "parado";
     this.rotulo.textContent = "fala aí...";
@@ -968,17 +1050,66 @@ const LeroRecorder = {
     arquivo.items.add(new File([blob], `lero.${ext}`, { type: tipo }));
     this.input.files = arquivo.files;
     this.input.dispatchEvent(new Event("change", { bubbles: true }));
+
+    this.limpaPreview();
+    this.previewUrl = URL.createObjectURL(blob);
+    if (this.previewAudio) {
+      this.previewAudio.src = this.previewUrl;
+      this.previewAudio.load?.();
+    }
+    if (this.preview) this.preview.hidden = false;
+    if (this.botao) this.botao.hidden = true;
+    (this.previewAudio || this.regravar)?.focus?.();
+  },
+
+  limpaPreview() {
+    if (this.previewAudio) {
+      this.previewAudio.pause?.();
+      this.previewAudio.removeAttribute("src");
+      this.previewAudio.load?.();
+    }
+    if (this.previewUrl) {
+      URL.revokeObjectURL(this.previewUrl);
+      this.previewUrl = null;
+    }
+    if (this.preview) this.preview.hidden = true;
+  },
+
+  limpaGravacao() {
+    this.limpaPreview();
+    if (this.input) {
+      this.input.files = new DataTransfer().files;
+      this.input.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    this.estado = "parado";
+    this.rotulo.textContent = "fala aí...";
+    this.el.classList.remove("lero--gravando");
+    if (this.botao) {
+      this.botao.hidden = false;
+      this.botao.focus();
+    }
   },
 };
 
 // AudioPlayer: skin minima das prosas com áudio. o <audio> nativo
-// escondido faz decodificação, buffering e streaming; o hook só liga o
-// botão play/pause e a trilha clicável. um player por vez: tocar um
-// pausa os outros da página
+// escondido faz decodificação, buffering e streaming; o hook liga o
+// botão play/pause e o slider da trilha. progresso anda com
+// transform: scaleX (GPU), nunca com width. um player por vez: tocar
+// um pausa os outros da página
+function formataTempo(seg) {
+  if (!Number.isFinite(seg) || seg < 0) return "0:00";
+  const total = Math.floor(seg);
+  const mm = Math.floor(total / 60);
+  const ss = String(total % 60).padStart(2, "0");
+  return `${mm}:${ss}`;
+}
+
 const AudioPlayer = {
   mounted() {
     this.audio = this.el.querySelector("audio");
     this.progresso = this.el.querySelector(".audio__progresso");
+    this.slider = this.el.querySelector(".audio__slider");
+    this.tempo = this.el.querySelector(".audio__tempo");
 
     this.el.querySelector(".audio__play").addEventListener("click", (e) => {
       e.stopPropagation();
@@ -990,20 +1121,77 @@ const AudioPlayer = {
       }
     });
 
+    if (this.slider) {
+      this.slider.addEventListener("click", (e) => e.stopPropagation());
+      this.slider.addEventListener("pointerdown", (e) => e.stopPropagation());
+      this.slider.addEventListener("input", (e) => {
+        const d = this.audio.duration;
+        if (!Number.isFinite(d) || d <= 0) return;
+        this.audio.currentTime = (Number(e.target.value) / 1000) * d;
+        this.pinta();
+      });
+    }
+
     this.audio.addEventListener("play", () => this.el.classList.add("audio--tocando"));
     this.audio.addEventListener("pause", () => this.el.classList.remove("audio--tocando"));
+    this.audio.addEventListener("waiting", () => this.el.classList.add("audio--carregando"));
+    ["playing", "canplay", "pause", "ended", "error"].forEach((evento) =>
+      this.audio.addEventListener(evento, () => this.el.classList.remove("audio--carregando")),
+    );
 
-    this.audio.addEventListener("timeupdate", () => {
-      const pct = (this.audio.currentTime / this.audio.duration) * 100 || 0;
-      this.progresso.style.width = pct + "%";
+    this.audio.addEventListener("timeupdate", () => this.pinta());
+    this.audio.addEventListener("loadedmetadata", () => this.pinta());
+    this.audio.addEventListener("durationchange", () => this.pinta());
+
+    this.audio.addEventListener("ended", () => {
+      this.el.classList.remove("audio--tocando");
+      if (this.progresso) this.progresso.style.transform = "scaleX(0)";
+      if (this.slider) this.slider.value = "0";
+      this.atualizaTempo();
     });
 
-    this.el.querySelector(".audio__trilha").addEventListener("click", (e) => {
-      e.stopPropagation();
-      if (!this.audio.duration) return;
-      const rect = e.currentTarget.getBoundingClientRect();
-      this.audio.currentTime = ((e.clientX - rect.left) / rect.width) * this.audio.duration;
-    });
+    this.pinta();
+  },
+
+  pinta() {
+    const d = this.audio.duration;
+    const cur = this.audio.currentTime || 0;
+    const conhecido = Number.isFinite(d) && d > 0;
+    const ratio = conhecido && !this.audio.ended ? Math.min(1, Math.max(0, cur / d)) : 0;
+
+    if (this.progresso) this.progresso.style.transform = `scaleX(${ratio})`;
+    if (this.slider) this.slider.value = String(Math.round(ratio * 1000));
+    this.atualizaTempo();
+  },
+
+  atualizaTempo() {
+    if (!this.tempo) return;
+
+    const d = this.audio.duration;
+    const cur = this.audio.currentTime || 0;
+    const conhecido = Number.isFinite(d) && d > 0;
+
+    if (!conhecido) {
+      this.tempo.textContent = "0:00";
+      this.slider?.setAttribute("aria-valuetext", "0:00");
+      return;
+    }
+
+    if (this.audio.ended) {
+      this.tempo.textContent = formataTempo(d);
+      this.slider?.setAttribute("aria-valuetext", formataTempo(d));
+      return;
+    }
+
+    const tocando = !this.audio.paused;
+    if (cur > 0 || tocando) {
+      const texto = `${formataTempo(cur)} / ${formataTempo(d)}`;
+      this.tempo.textContent = texto;
+      this.slider?.setAttribute("aria-valuetext", texto);
+    } else {
+      this.tempo.textContent = formataTempo(d);
+      this.slider?.setAttribute("aria-valuetext", formataTempo(d));
+    }
   },
 };
 

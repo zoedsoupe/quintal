@@ -312,8 +312,10 @@ defmodule QuintalWeb.Components do
   defp rotulo_campo(_modo), do: "texto da prosa"
 
   # o gravador do lero, igual no card da home e na página de escrita:
-  # parar a gravação já sobe o áudio e proseia, sem preview nem passo
-  # extra. o chip do anexo (com erro, se houver) vive no bloco de anexos
+  # parar a gravação sobe o áudio pro input de arquivo e mostra um
+  # preview inline antes de prosear; o botão "regravar" limpa e volta
+  # pro estado parado. o chip do anexo (com erro, se houver) vive no
+  # bloco de anexos
   attr :uploads, :any, required: true
 
   def lero_gravador(assigns) do
@@ -330,7 +332,18 @@ defmodule QuintalWeb.Components do
         <Lucideicons.mic aria-hidden="true" />
         <span class="lero__rotulo">fala aí...</span>
       </button>
+      <span class="lero__ondas" aria-hidden="true" hidden>
+        <span class="lero__barra"></span>
+        <span class="lero__barra"></span>
+        <span class="lero__barra"></span>
+        <span class="lero__barra"></span>
+        <span class="lero__barra"></span>
+      </span>
       <span class="lero__tempo" hidden>0:00</span>
+      <div class="lero__preview" hidden>
+        <audio class="lero__preview-audio" controls preload="metadata"></audio>
+        <button type="button" class="lero__regravar">regravar</button>
+      </div>
       <p class="lero__erro campo__erro" hidden></p>
     </div>
     """
@@ -537,10 +550,10 @@ defmodule QuintalWeb.Components do
   end
 
   @doc """
-  O player de áudio das prosas: um botão play/pause e uma trilha
-  clicável, o `<audio>` nativo escondido faz todo o resto (decodificação,
-  buffering, streaming). O hook `AudioPlayer` liga os dois e garante um
-  player tocando por vez na página.
+  O player de áudio das prosas: um botão play/pause e uma trilha com
+  slider acessível por teclado, o `<audio>` nativo escondido faz todo o
+  resto (decodificação, buffering, streaming). O hook `AudioPlayer` liga
+  os dois e garante um player tocando por vez na página.
   """
   attr :audio, :map, required: true
 
@@ -549,14 +562,25 @@ defmodule QuintalWeb.Components do
     <%!-- id único por prosa (o feed tem vários players na mesma página;
          id repetido faz o hook ligar só no primeiro) --%>
     <div class="audio" id={"audio-player-#{:erlang.phash2(@audio.src)}"} phx-hook="AudioPlayer">
-      <audio preload="none" src={@audio.src} aria-label={@audio.alt}></audio>
+      <audio preload="metadata" src={@audio.src} aria-label={@audio.alt}></audio>
       <button type="button" class="audio__play" aria-label="tocar ou pausar o áudio">
         <Lucideicons.play class="audio__icone-play" aria-hidden="true" />
         <Lucideicons.pause class="audio__icone-pause" aria-hidden="true" />
       </button>
       <div class="audio__trilha">
         <div class="audio__progresso"></div>
+        <input
+          type="range"
+          class="audio__slider"
+          min="0"
+          max="1000"
+          value="0"
+          step="1"
+          aria-label="posição do áudio"
+          aria-valuetext="0:00"
+        />
       </div>
+      <span class="audio__tempo" aria-live="off">0:00</span>
     </div>
     """
   end

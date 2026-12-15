@@ -387,19 +387,62 @@
 .audio__trilha {
   position: relative;
   flex: 1;
-  height: 2.75rem;
-  padding-block: calc((2.75rem - 3px) / 2);
+  height: 6px;
   border-radius: var(--raio-pill);
   background: var(--sussurro);
-  background-clip: content-box;
-  cursor: pointer;
+  overflow: visible;
+}
+
+.audio__trilha:has(.audio__slider:focus-visible) {
+  outline: 2px solid var(--acento);
+  outline-offset: 4px;
 }
 
 .audio__progresso {
-  width: 0;
-  height: 100%;
+  position: absolute;
+  inset: 0;
   border-radius: inherit;
   background: var(--acento);
+  transform-origin: left center;
+  transform: scaleX(0);
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* o slider cobre a trilha com uma area de toque generosa e fica
+   invisivel: o visual e o progresso em scaleX. teclado funciona
+   porque o <input type=range> segue focavel */
+.audio__slider {
+  position: absolute;
+  inset: -12px 0;
+  width: 100%;
+  height: calc(100% + 24px);
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.audio__tempo {
+  font-size: 0.75rem;
+  color: var(--meta);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.audio--carregando .audio__play {
+  animation: audio-pulso 1.2s var(--curva-saida) infinite;
+}
+
+@keyframes audio-pulso {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.55;
+  }
 }
 
 /* lero: a prosa falada. o gravador só aparece com o radio lero marcado
@@ -413,6 +456,7 @@
 .prosear:has(input[name="tipo"][value="lero"]:checked) .lero {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--espaco-3);
   margin-top: var(--espaco-3);
 }
@@ -428,6 +472,10 @@
 .lero__botao {
   gap: var(--espaco-2);
   color: var(--tipo-lero);
+}
+
+.lero__botao[hidden] {
+  display: none;
 }
 
 .lero__botao svg {
@@ -449,6 +497,121 @@
 .lero--gravando .lero__botao {
   border-color: var(--tipo-lero);
   color: var(--tipo-lero);
+  animation: lero-pulso 1.6s var(--curva-saida) infinite;
+}
+
+@keyframes lero-pulso {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--tipo-lero) 28%, transparent);
+  }
+
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--tipo-lero) 12%, transparent);
+  }
+}
+
+/* nivel de voz: cinco barrinhas que o AnalyserNode move no ritmo da
+   fala. sem AudioContext, um pulso CSS leve assume o papel */
+.lero__ondas {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 1.25rem;
+}
+
+.lero__ondas[hidden] {
+  display: none;
+}
+
+.lero__barra {
+  width: 3px;
+  height: 100%;
+  border-radius: var(--raio-pill);
+  background: var(--acento);
+  transform-origin: center;
+  transform: scaleY(0.25);
+  transition: transform 60ms linear;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lero--ondas-pulso .lero__barra {
+    animation: lero-onda 900ms ease-in-out infinite;
+  }
+
+  .lero--ondas-pulso .lero__barra:nth-child(2) {
+    animation-delay: 120ms;
+  }
+
+  .lero--ondas-pulso .lero__barra:nth-child(3) {
+    animation-delay: 60ms;
+  }
+
+  .lero--ondas-pulso .lero__barra:nth-child(4) {
+    animation-delay: 180ms;
+  }
+
+  .lero--ondas-pulso .lero__barra:nth-child(5) {
+    animation-delay: 90ms;
+  }
+}
+
+@keyframes lero-onda {
+  0%,
+  100% {
+    transform: scaleY(0.25);
+  }
+
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+/* preview do lero: o audio gravado aparece aqui antes de prosear */
+.lero__preview {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.lero__preview[hidden] {
+  display: none;
+}
+
+.lero__preview-audio {
+  flex: 1;
+  min-width: 12rem;
+  height: 2.25rem;
+}
+
+.lero__regravar {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--meta);
+  font: inherit;
+  font-size: 0.875rem;
+  text-transform: lowercase;
+  cursor: pointer;
+  transition:
+    color var(--dur-ui) var(--curva-saida),
+    transform var(--dur-toque) var(--curva-saida);
+}
+
+.lero__regravar:hover {
+  color: var(--acento);
+}
+
+.lero__regravar:active {
+  transform: scale(0.96);
+}
+
+.lero__regravar:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 3px;
+  border-radius: var(--raio);
 }
 
 .prosa-card[data-tipo="lero"] .prosa-card__texto {
@@ -2765,6 +2928,15 @@ html.rolagem-descendo .nav-movel {
 @media (prefers-reduced-motion: reduce) {
   .menu-conta__lista {
     animation: none;
+  }
+
+  .audio--carregando .audio__play,
+  .lero--gravando .lero__botao {
+    animation: none;
+  }
+
+  .lero__barra {
+    transition: none;
   }
 
   .nav-movel,
