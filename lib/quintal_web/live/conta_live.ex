@@ -68,7 +68,7 @@ defmodule QuintalWeb.ContaLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} sessao={@sessao} novidade={@novidade}>
+    <Layouts.app flash={@flash} sessao={@sessao} novidade={@novidade} ativo={@destino_ativo}>
       <div class="conta">
         <h1 class="conta__pagina">conta</h1>
 

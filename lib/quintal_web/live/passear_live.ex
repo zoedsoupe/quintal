@@ -82,7 +82,7 @@ defmodule QuintalWeb.PassearLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} sessao={@sessao} novidade={@novidade}>
+    <Layouts.app flash={@flash} sessao={@sessao} novidade={@novidade} ativo={@destino_ativo}>
       <h1 class="sr-only">passear</h1>
 
       <div :if={!@descoberta && !@esgotado && !@sem_cantos} class="passear">

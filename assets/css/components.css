@@ -1616,12 +1616,20 @@
 }
 
 .chrome__topo {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--espaco-3);
-  padding-block: var(--espaco-3);
+  margin-inline: calc(-1 * var(--espaco-3));
+  padding: calc(var(--espaco-3) + env(safe-area-inset-top, 0px)) var(--espaco-3)
+    var(--espaco-3);
   border-bottom: 1px solid var(--sussurro);
+  background: color-mix(in srgb, var(--fundo) 84%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 .chrome__marca {
@@ -1692,8 +1700,22 @@
   background: var(--fundo-card);
   border: 1px solid var(--borda-card);
   border-radius: var(--raio);
-  box-shadow: var(--sombra-flutuante);
+  box-shadow: var(--sombra-flutuante), var(--brilho-borda);
   font-size: 0.875rem;
+  transform-origin: top right;
+  animation: menu-abre var(--dur-ui) var(--curva-saida);
+}
+
+@keyframes menu-abre {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .menu-conta__lista a {
@@ -1708,6 +1730,11 @@
   background: color-mix(in srgb, var(--acento) 12%, transparent);
 }
 
+.menu-conta__lista a[aria-current="page"] {
+  color: var(--acento);
+  font-weight: 600;
+}
+
 /* navegacao (briefing 3): quatro destinos e so. no desktop, links
    textuais na barra superior fina; no mobile, barra inferior fixa com
    icones e rotulos minusculos ao alcance do polegar. sem sidebar, sem
@@ -1717,6 +1744,24 @@
   display: none;
   gap: var(--espaco-3);
   font-size: 0.875rem;
+}
+
+.chrome__nav a {
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--raio-pill);
+  transition:
+    color var(--dur-ui) var(--curva-saida),
+    background var(--dur-ui) var(--curva-saida);
+}
+
+.chrome__nav a:hover {
+  background: color-mix(in srgb, var(--acento) 8%, transparent);
+}
+
+.chrome__nav a[aria-current="page"] {
+  color: var(--acento);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--acento) 10%, transparent);
 }
 
 /* o ponto lilás de novidade vale nas duas navs (briefing 2.8) */
@@ -1761,9 +1806,11 @@
   justify-content: space-around;
   padding-block: var(--espaco-1);
   padding-bottom: calc(var(--espaco-1) + env(safe-area-inset-bottom, 0px));
-  background: var(--fundo);
+  background: color-mix(in srgb, var(--fundo) 86%, transparent);
   border-top: 1px solid var(--sussurro);
-  transition: transform 200ms ease-out;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: transform var(--dur-ui) var(--curva-saida);
   user-select: none;
   -webkit-user-select: none;
 }
@@ -1806,8 +1853,27 @@ html.rolagem-descendo .nav-movel {
   height: 1.25rem;
 }
 
+.nav-movel__item[aria-current="page"] {
+  color: var(--acento);
+  font-weight: 600;
+}
+
+.nav-movel__item[aria-current="page"] svg {
+  stroke-width: 2.2;
+}
+
 .nav-movel__icone {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--raio-pill);
+  transition: background var(--dur-ui) var(--curva-saida);
+}
+
+.nav-movel__item[aria-current="page"] .nav-movel__icone {
+  background: color-mix(in srgb, var(--acento) 12%, transparent);
 }
 
 /* novidade em visitas: um pontinho lilas quieto, nunca badge vermelho
@@ -2263,5 +2329,20 @@ html.rolagem-descendo .nav-movel {
     align-items: center;
     min-height: 2.75rem;
     padding-inline: var(--espaco-2);
+  }
+}
+
+/* quem pediu menos movimento recebe o mesmo shell, sem entrada de
+   menu nem deslize da barra inferior */
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-conta__lista {
+    animation: none;
+  }
+
+  .nav-movel,
+  .chrome__nav a,
+  .nav-movel__icone {
+    transition: none;
   }
 }

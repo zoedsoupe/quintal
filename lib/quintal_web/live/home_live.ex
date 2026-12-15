@@ -175,7 +175,7 @@ defmodule QuintalWeb.HomeLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} sessao={@sessao} novidade={@novidade}>
+    <Layouts.app flash={@flash} sessao={@sessao} novidade={@novidade} ativo={@destino_ativo}>
       <h1 class="sr-only">o quintal de {@handle}</h1>
 
       <div class="home">

@@ -500,7 +500,7 @@ defmodule QuintalWeb.CantoLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} sessao={@sessao} novidade={@novidade}>
+    <Layouts.app flash={@flash} sessao={@sessao} novidade={@novidade} ativo={@destino_ativo}>
       <h1 :if={!@encontrou} class="sr-only">{@page_title}</h1>
 
       <.vazio

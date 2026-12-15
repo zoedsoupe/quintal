@@ -30,12 +30,16 @@ defmodule QuintalWeb.Layouts do
   `:sessao` é a sessão atproto (nil deslogada, sem nav). `:novidade`
   acende o ponto lilás no ícone de visitas. `:moldura` false omite a
   barra superior e a nav inferior (página de escrita).
+  `:ativo` é o destino da tela atual (`:inicio`, `:passear`,
+  `:visitas`, `:canto`, `:conta` ou nil): acende `aria-current="page"`
+  no link certo das duas navegações.
   """
   attr :flash, :map, default: %{}
   attr :sessao, :any, default: nil
   attr :novidade, :boolean, default: false
   attr :moldura, :boolean, default: true
   attr :erro_inline, :boolean, default: false
+  attr :ativo, :atom, default: nil
   slot :inner_block, required: true
 
   def app(assigns) do
@@ -54,8 +58,14 @@ defmodule QuintalWeb.Layouts do
 
         <div :if={@sessao} class="chrome__lado">
           <nav class="chrome__nav" aria-label="navegação principal">
-            <.link navigate={~p"/passear"}>passear</.link>
-            <.link navigate={~p"/visitas"} class="chrome__nav-visitas">
+            <.link navigate={~p"/passear"} aria-current={@ativo == :passear && "page"}>
+              passear
+            </.link>
+            <.link
+              navigate={~p"/visitas"}
+              class="chrome__nav-visitas"
+              aria-current={@ativo == :visitas && "page"}
+            >
               visitas <span :if={@novidade} class="nav-movel__ponto"></span>
             </.link>
           </nav>
@@ -66,15 +76,19 @@ defmodule QuintalWeb.Layouts do
               <Lucideicons.chevron_down aria-hidden="true" />
             </summary>
             <nav class="menu-conta__lista" aria-label="conta">
-              <.link navigate={~p"/canto/#{@handle}"}>meu canto</.link>
-              <.link navigate={~p"/conta"}>conta</.link>
+              <.link navigate={~p"/canto/#{@handle}"} aria-current={@ativo == :canto && "page"}>
+                meu canto
+              </.link>
+              <.link navigate={~p"/conta"} aria-current={@ativo == :conta && "page"}>
+                conta
+              </.link>
               <.link href={~p"/oauth/logout"} method="post">sair</.link>
             </nav>
           </details>
         </div>
 
         <nav :if={!@sessao} class="chrome__nav" aria-label="navegação principal">
-          <.link navigate={~p"/passear"}>passear</.link>
+          <.link navigate={~p"/passear"} aria-current={@ativo == :passear && "page"}>passear</.link>
           <.link navigate={~p"/"}>entrar</.link>
         </nav>
       </header>
@@ -104,23 +118,46 @@ defmodule QuintalWeb.Layouts do
       </main>
 
       <nav :if={@moldura && @sessao} class="nav-movel" aria-label="navegação principal">
-        <.link navigate={~p"/inicio"} class="nav-movel__item">
-          <Lucideicons.home aria-hidden="true" />
+        <.link
+          navigate={~p"/inicio"}
+          class="nav-movel__item"
+          aria-current={@ativo == :inicio && "page"}
+        >
+          <span class="nav-movel__icone">
+            <Lucideicons.home aria-hidden="true" />
+          </span>
           <span>início</span>
         </.link>
-        <.link navigate={~p"/passear"} class="nav-movel__item">
-          <Lucideicons.compass aria-hidden="true" />
+        <.link
+          navigate={~p"/passear"}
+          class="nav-movel__item"
+          aria-current={@ativo == :passear && "page"}
+        >
+          <span class="nav-movel__icone">
+            <Lucideicons.compass aria-hidden="true" />
+          </span>
           <span>passear</span>
         </.link>
-        <.link navigate={~p"/visitas"} class="nav-movel__item">
+        <.link
+          navigate={~p"/visitas"}
+          class="nav-movel__item"
+          aria-current={@ativo == :visitas && "page"}
+        >
           <span class="nav-movel__icone">
             <Lucideicons.mail aria-hidden="true" />
             <span :if={@novidade} class="nav-movel__ponto"></span>
           </span>
           <span>visitas</span>
         </.link>
-        <.link :if={@handle} navigate={~p"/canto/#{@handle}"} class="nav-movel__item">
-          <Lucideicons.user_round aria-hidden="true" />
+        <.link
+          :if={@handle}
+          navigate={~p"/canto/#{@handle}"}
+          class="nav-movel__item"
+          aria-current={@ativo == :canto && "page"}
+        >
+          <span class="nav-movel__icone">
+            <Lucideicons.user_round aria-hidden="true" />
+          </span>
           <span>canto</span>
         </.link>
       </nav>

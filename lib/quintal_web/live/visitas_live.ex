@@ -158,7 +158,7 @@ defmodule QuintalWeb.VisitasLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} sessao={@sessao} novidade={@novidade}>
+    <Layouts.app flash={@flash} sessao={@sessao} novidade={@novidade} ativo={@destino_ativo}>
       <div class="visitas">
         <h1>visitas</h1>
 

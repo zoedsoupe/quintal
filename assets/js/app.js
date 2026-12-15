@@ -519,9 +519,22 @@ const FeedNovidade = {
 
 // nav móvel com cara de tab bar nativa (briefing 3): some ao rolar pra
 // baixo, volta ao rolar pra cima. a classe mora no <html>, fora da
-// árvore que o liveview remenda.
-let ultimaPosicao = window.scrollY;
+// árvore que o liveview remenda. a deadzone de 10px absorve o tremor
+// do dedo e o rubber-band do ios; perto do topo ou do fim, a barra
+// sempre volta.
+let ultimoY = window.scrollY;
+let descendo = false;
 let rolagemPendente = false;
+
+const pertoDoTopo = (y) => y <= 60;
+
+const pertoDoFim = (y) =>
+  window.innerHeight + y >= document.documentElement.scrollHeight - 40;
+
+const mostrarBarra = () => {
+  descendo = false;
+  document.documentElement.classList.remove("rolagem-descendo");
+};
 
 window.addEventListener(
   "scroll",
@@ -530,15 +543,36 @@ window.addEventListener(
     rolagemPendente = true;
 
     requestAnimationFrame(() => {
-      const posicao = window.scrollY;
-      const descendo = posicao > ultimaPosicao && posicao > 80;
+      const y = window.scrollY;
+
+      if (pertoDoTopo(y) || pertoDoFim(y)) {
+        mostrarBarra();
+        ultimoY = y;
+        rolagemPendente = false;
+        return;
+      }
+
+      const delta = y - ultimoY;
+      if (Math.abs(delta) < 10) {
+        rolagemPendente = false;
+        return;
+      }
+
+      descendo = delta > 0;
       document.documentElement.classList.toggle("rolagem-descendo", descendo);
-      ultimaPosicao = posicao;
+      ultimoY = y;
       rolagemPendente = false;
     });
   },
   { passive: true },
 );
+
+// troca de tela no liveview: a barra nunca fica presa escondida de
+// uma navegação anterior
+window.addEventListener("phx:page-loading-stop", () => {
+  mostrarBarra();
+  ultimoY = window.scrollY;
+});
 
 // limpar-campo: o servidor pede para esvaziar um campo depois de uma
 // escrita otimista (recado deixado, canto adicionado às cumadis)
@@ -569,6 +603,18 @@ document.addEventListener("click", (e) => {
     if (!menu.contains(e.target) || e.target.closest("a")) {
       menu.removeAttribute("open");
     }
+  });
+});
+
+// escape fecha o menu da conta e devolve o foco ao gatilho, como um
+// menu nativo de app
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+
+  document.querySelectorAll(".menu-conta[open]").forEach((menu) => {
+    menu.removeAttribute("open");
+    const gatilho = menu.querySelector("summary");
+    if (gatilho) gatilho.focus();
   });
 });
 
@@ -720,10 +766,12 @@ const TemaCanto = {
       acento: raiz.style.getPropertyValue("--acento"),
     };
     this.espelhar();
+    this.atualizarThemeColor();
   },
 
   updated() {
     this.espelhar();
+    this.atualizarThemeColor();
   },
 
   destroyed() {
@@ -732,6 +780,9 @@ const TemaCanto = {
     else raiz.removeAttribute("data-theme");
     if (this.antes.acento) raiz.style.setProperty("--acento", this.antes.acento);
     else raiz.style.removeProperty("--acento");
+
+    const meta = document.querySelector('meta[name="theme-color"][data-dinamico="true"]');
+    if (meta) meta.remove();
   },
 
   espelhar() {
@@ -742,6 +793,26 @@ const TemaCanto = {
     else raiz.removeAttribute("data-theme");
     if (acento) raiz.style.setProperty("--acento", acento);
     else raiz.style.removeProperty("--acento");
+  },
+
+  // a barra do navegador veste o fundo do canto visitado. o chrome
+  // escolhe a primeira meta theme-color sem media, então a dinâmica
+  // mora antes das estáticas no <head>; ao sair, ela some e as metas
+  // do sistema voltam a decidir.
+  atualizarThemeColor() {
+    const fundo = getComputedStyle(document.documentElement)
+      .getPropertyValue("--fundo")
+      .trim();
+    if (!fundo) return;
+
+    let meta = document.querySelector('meta[name="theme-color"][data-dinamico="true"]');
+    if (!meta) {
+      meta = document.createElement("meta");
+      meta.name = "theme-color";
+      meta.dataset.dinamico = "true";
+      document.head.prepend(meta);
+    }
+    meta.setAttribute("content", fundo);
   },
 };
 
