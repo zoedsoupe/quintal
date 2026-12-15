@@ -114,14 +114,21 @@ h3 {
   font-family: var(--fonte-leitura);
   font-weight: 600;
   line-height: 1.25;
+  /* fraunces e variavel: o eixo SOFT arredonda as terminais, e o
+     balance quebra o titulo em linhas parelhas, sem viuva */
+  font-optical-sizing: auto;
+  font-variation-settings: "SOFT" 50;
+  text-wrap: balance;
 }
 
 h1 {
   font-size: 1.9rem;
+  letter-spacing: -0.02em;
 }
 
 h2 {
   font-size: 1.35rem;
+  letter-spacing: -0.015em;
 }
 
 h3 {

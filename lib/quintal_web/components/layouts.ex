@@ -82,13 +82,22 @@ defmodule QuintalWeb.Layouts do
       <p :if={msg = Phoenix.Flash.get(@flash, :info)} class="flash flash--info" role="status">
         {msg}
       </p>
-      <p
+      <div
         :if={!@erro_inline && @error_flash}
+        id="flash-erro"
         class="flash flash--erro"
         role="alert"
       >
-        {@error_flash}
-      </p>
+        <span>{@error_flash}</span>
+        <button
+          type="button"
+          class="flash__fechar"
+          aria-label="fechar aviso"
+          phx-click={JS.push("lv:clear-flash", value: %{key: :error}) |> JS.hide(to: "#flash-erro")}
+        >
+          <Lucideicons.x aria-hidden="true" />
+        </button>
+      </div>
 
       <main id="conteudo" class="conteudo" tabindex="-1">
         {render_slot(@inner_block)}

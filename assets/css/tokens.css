@@ -52,8 +52,28 @@
      claro, dose maior no escuro (6% sobre fundo quase preto some) */
   --tipo-matiz: 6%;
 
+  /* hover consciente do tema: no claro a tinta escurece, no escuro
+     clareia. assim o acento nao afunda num fundo quase preto */
+  --hover-mistura: black;
+  --acento-hover: color-mix(in srgb, var(--acento) 90%, black);
+  --acento-2-hover: color-mix(in srgb, var(--acento-2) 90%, black);
+
+  /* elevacao quieta: sombra de folha de papel, nao card de saas.
+     flutuante e o que sobe (menu, pill, aviso) */
+  --sombra-suave: 0 0.25rem 1rem color-mix(in srgb, var(--tinta) 10%, transparent);
+  --sombra-flutuante: 0 0.5rem 2rem color-mix(in srgb, var(--tinta) 14%, transparent);
+  --brilho-borda: inset 0 1px 0 rgb(255 255 255 / 0.5);
+
   /* movimento gentil: expandir, aparecer e sumir sem chamar atencao */
   --transicao: 160ms ease-out;
+  /* duracao por gesto: toque responde na hora, ui respira, tela entra
+     devagar. a curva de saida desacelera no fim; a mola passa do ponto
+     de leve e volta, para o que salta */
+  --dur-toque: 90ms;
+  --dur-ui: 180ms;
+  --dur-tela: 280ms;
+  --curva-saida: cubic-bezier(0.22, 1, 0.36, 1);
+  --curva-mola: cubic-bezier(0.34, 1.4, 0.64, 1);
 }
 
 /* lamparina: o papel a noite, mesma paleta com menos claridade */
@@ -71,6 +91,12 @@
     --borda-card: #3a3345;
     --tipo-lero: #4fae82;
     --tipo-matiz: 10%;
+    --hover-mistura: white;
+    --acento-hover: color-mix(in srgb, var(--acento) 86%, white);
+    --acento-2-hover: color-mix(in srgb, var(--acento-2) 86%, white);
+    --sombra-suave: 0 0.25rem 1rem rgb(0 0 0 / 0.32), inset 0 1px 0 rgb(255 255 255 / 0.06);
+    --sombra-flutuante: 0 0.75rem 2.25rem rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.08);
+    --brilho-borda: inset 0 1px 0 rgb(255 255 255 / 0.06);
   }
 }
 
@@ -86,6 +112,12 @@
   --borda-card: #332b45;
   --tipo-lero: #4aa87c;
   --tipo-matiz: 10%;
+  --hover-mistura: white;
+  --acento-hover: color-mix(in srgb, var(--acento) 86%, white);
+  --acento-2-hover: color-mix(in srgb, var(--acento-2) 86%, white);
+  --sombra-suave: 0 0.25rem 1rem rgb(0 0 0 / 0.32), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --sombra-flutuante: 0 0.75rem 2.25rem rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  --brilho-borda: inset 0 1px 0 rgb(255 255 255 / 0.06);
 }
 
 [data-theme="gloss"] {
@@ -98,6 +130,12 @@
   --erro: #c73a76;
   --fundo-card: #fffafd;
   --borda-card: #f0d8e6;
+  --hover-mistura: black;
+  --acento-hover: color-mix(in srgb, var(--acento) 90%, black);
+  --acento-2-hover: color-mix(in srgb, var(--acento-2) 90%, black);
+  --sombra-suave: 0 0.25rem 1rem color-mix(in srgb, var(--tinta) 10%, transparent);
+  --sombra-flutuante: 0 0.5rem 2rem color-mix(in srgb, var(--tinta) 14%, transparent);
+  --brilho-borda: inset 0 1px 0 rgb(255 255 255 / 0.5);
 }
 
 @font-face {

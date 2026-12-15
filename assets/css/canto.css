@@ -232,7 +232,7 @@
   background: var(--fundo-card);
   border: 1px solid var(--borda-card);
   border-radius: var(--raio-pill);
-  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.18);
+  box-shadow: var(--sombra-flutuante);
 }
 
 .arrumar__temas {
@@ -291,7 +291,7 @@
 }
 
 .arrumar__pronto:hover {
-  background: color-mix(in srgb, var(--acento-2) 92%, black);
+  background: var(--acento-2-hover);
 }
 
 /* no mobile a pill flutua acima da barra inferior de navegacao */

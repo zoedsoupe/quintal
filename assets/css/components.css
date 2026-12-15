@@ -23,11 +23,17 @@
   transition:
     background var(--transicao),
     color var(--transicao),
-    border-color var(--transicao);
+    border-color var(--transicao),
+    transform var(--dur-toque) var(--curva-saida),
+    opacity var(--dur-ui) var(--curva-saida);
 }
 
 .botao:hover {
-  background: color-mix(in srgb, var(--acento) 92%, black);
+  background: var(--acento-hover);
+}
+
+.botao:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .botao:focus-visible {
@@ -51,7 +57,7 @@
 .botao--fantasma:hover {
   background: transparent;
   border-color: var(--acento);
-  color: color-mix(in srgb, var(--acento) 92%, black);
+  color: var(--acento-hover);
 }
 
 .botao--sutil {
@@ -62,7 +68,35 @@
 
 .botao--sutil:hover {
   background: transparent;
-  color: color-mix(in srgb, var(--acento) 92%, black);
+  color: var(--acento-hover);
+}
+
+/* carregando: o liveview marca o botao durante o round-trip. ele fica
+   quieto (sem segundo clique) e um fio girando diz que a coisa anda */
+
+.botao.phx-click-loading,
+.botao.phx-submit-loading,
+.icone-botao.phx-click-loading {
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.botao.phx-click-loading::after,
+.botao.phx-submit-loading::after {
+  content: "";
+  width: 0.85em;
+  height: 0.85em;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  margin-left: 0.45rem;
+  animation: quintal-gira 600ms linear infinite;
+}
+
+@keyframes quintal-gira {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* acessibilidade: label presente mesmo quando o design esconde */
@@ -188,6 +222,7 @@
 .prosa-card__tempo {
   font-size: 0.8125rem;
   color: var(--meta);
+  font-variant-numeric: tabular-nums;
 }
 
 .prosa-card__tempo-link {
@@ -268,10 +303,17 @@
   background: none;
   color: var(--acento);
   cursor: pointer;
+  transition:
+    border-color var(--dur-ui) var(--curva-saida),
+    transform var(--dur-toque) var(--curva-saida);
 }
 
 .audio__play:hover {
   border-color: var(--acento);
+}
+
+.audio__play:active {
+  transform: scale(0.92);
 }
 
 .audio__icone-pause {
@@ -340,7 +382,7 @@
 
 .lero__botao:hover {
   border-color: var(--tipo-lero);
-  color: color-mix(in srgb, var(--tipo-lero) 92%, black);
+  color: color-mix(in srgb, var(--tipo-lero) 90%, var(--hover-mistura));
 }
 
 .lero__tempo {
@@ -474,6 +516,10 @@
   margin-bottom: var(--espaco-4);
   font-size: 0.875rem;
   color: var(--meta);
+}
+
+.prosa-pagina__meta time {
+  font-variant-numeric: tabular-nums;
 }
 
 .prosa-pagina__autor {
@@ -768,10 +814,24 @@
 
 .prosa-pagina__texto h2 {
   font-size: 1.5rem;
+  text-wrap: balance;
 }
 
 .prosa-pagina__texto h3 {
   font-size: 1.25rem;
+  text-wrap: balance;
+}
+
+/* no corpo da prosa a quebra e a do autor: pretty evita viuva sem
+   reescrever linhas, o que balance faria em paragrafo */
+
+.prosa-card__texto p,
+.prosa-pagina__texto p {
+  text-wrap: pretty;
+}
+
+.canto__bio {
+  text-wrap: pretty;
 }
 
 .prosa-card__texto h2,
@@ -867,6 +927,7 @@
 .prosear__contador {
   font-size: 0.875rem;
   color: var(--meta);
+  font-variant-numeric: tabular-nums;
 }
 
 /* anel de progresso do texto: trilha de sussurro sempre quieta, arco
@@ -952,7 +1013,12 @@
   transition:
     background var(--transicao),
     color var(--transicao),
-    border-color var(--transicao);
+    border-color var(--transicao),
+    transform var(--dur-toque) var(--curva-saida);
+}
+
+.prosear__tipos label:active {
+  transform: scale(0.97);
 }
 
 .prosear__tipos label:has(input:checked) {
@@ -1047,7 +1113,7 @@
 }
 
 .prosear:has(.prosear__tipos) .botao[type="submit"]:hover {
-  background: color-mix(in srgb, var(--acento-2) 92%, black);
+  background: var(--acento-2-hover);
 }
 
 .prosear:has(.prosear__tipos) .botao[type="submit"]:disabled {
@@ -1186,7 +1252,7 @@
 }
 
 .prosear--pagina .botao[type="submit"]:hover {
-  background: color-mix(in srgb, var(--acento-2) 92%, black);
+  background: var(--acento-2-hover);
 }
 
 .prosear--pagina .botao[type="submit"]:disabled {
@@ -1533,6 +1599,7 @@
   padding: var(--espaco-5) var(--espaco-3);
   text-align: center;
   color: var(--meta);
+  text-wrap: balance;
 }
 
 .vazio .axo {
@@ -1625,7 +1692,7 @@
   background: var(--fundo-card);
   border: 1px solid var(--borda-card);
   border-radius: var(--raio);
-  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.18);
+  box-shadow: var(--sombra-flutuante);
   font-size: 0.875rem;
 }
 
@@ -1720,9 +1787,17 @@ html.rolagem-descendo .nav-movel {
   text-decoration: none;
   touch-action: manipulation;
   -webkit-touch-callout: none;
+  transition:
+    color var(--dur-ui) var(--curva-saida),
+    transform var(--dur-toque) var(--curva-saida);
 }
 
 .nav-movel__item:hover {
+  color: var(--acento);
+}
+
+.nav-movel__item:active {
+  transform: scale(0.93);
   color: var(--acento);
 }
 
@@ -1773,11 +1848,19 @@ html.rolagem-descendo .nav-movel {
   color: var(--meta);
   cursor: pointer;
   touch-action: manipulation;
-  transition: color var(--transicao);
+  transition:
+    color var(--dur-ui) var(--curva-saida),
+    background var(--dur-ui) var(--curva-saida),
+    transform var(--dur-toque) var(--curva-saida);
 }
 
 .icone-botao:hover {
   color: var(--acento);
+  background: color-mix(in srgb, var(--acento) 8%, transparent);
+}
+
+.icone-botao:active:not(:disabled) {
+  transform: scale(0.92);
 }
 
 .icone-botao:focus-visible {
@@ -1822,12 +1905,17 @@ html.rolagem-descendo .nav-movel {
 /* avisos */
 
 .flash {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
   padding: var(--espaco-2) var(--espaco-3);
-  margin-block: var(--espaco-3) 0;
   border-radius: var(--raio);
   border: 1px solid var(--acento);
-  background: var(--fundo-card);
-  box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 0.12);
+  /* vidro quieto: o card do tema um tiquinho transparente, para o
+     conteudo atras respirar sem competir com o texto do aviso */
+  background: color-mix(in srgb, var(--fundo-card) 92%, transparent);
+  box-shadow: var(--sombra-suave);
+  backdrop-filter: blur(10px);
   color: var(--tinta);
   overflow: hidden;
   /* topo fixo: o aviso precisa aparecer onde o olho está, que no
@@ -1839,23 +1927,31 @@ html.rolagem-descendo .nav-movel {
   z-index: 45;
   max-width: min(34rem, calc(100vw - 2 * var(--espaco-3)));
   /* some sozinho depois de 4s: aviso não é decoração permanente.
-     o colapso no fim tira o elemento do fluxo, senao a caixa vazia
-     segura o espaco e quebra o layout */
-  animation: flash-sair 0.4s ease 4s forwards;
+     a saida so mexe opacidade e transform: nada de padding, margin,
+     border ou height, que relayoutariam a pagina a cada quadro */
+  animation:
+    flash-entra var(--dur-tela) var(--curva-saida),
+    flash-sair 320ms var(--curva-saida) 4s forwards;
+}
+
+@keyframes flash-entra {
+  from {
+    opacity: 0;
+    transform: translateY(-0.65rem) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 @keyframes flash-sair {
-  60% {
+  to {
     opacity: 0;
-  }
-
-  100% {
-    opacity: 0;
+    transform: translateY(-0.5rem) scale(0.98);
     visibility: hidden;
-    padding-block: 0;
-    margin-block: 0;
-    border-width: 0;
-    height: 0;
+    pointer-events: none;
   }
 }
 
@@ -1863,7 +1959,42 @@ html.rolagem-descendo .nav-movel {
   border-color: var(--erro);
   color: var(--tinta);
   /* erro não se autodestrói: some no próximo evento, não no relógio */
-  animation: none;
+  animation: flash-entra var(--dur-tela) var(--curva-saida);
+}
+
+/* fechar do aviso: alvo discreto, herda o meta e so escurece no hover */
+
+.flash__fechar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--raio-pill);
+  background: transparent;
+  color: var(--meta);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    color var(--dur-ui) var(--curva-saida),
+    background var(--dur-ui) var(--curva-saida);
+}
+
+.flash__fechar:hover {
+  color: var(--tinta);
+}
+
+.flash__fechar:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+}
+
+.flash__fechar svg {
+  width: 1rem;
+  height: 1rem;
 }
 
 /* entrada deslogada: login em primeiro plano; convite e passeio são
@@ -1876,6 +2007,7 @@ html.rolagem-descendo .nav-movel {
   gap: var(--espaco-3);
   padding-block: var(--espaco-5);
   text-align: center;
+  text-wrap: balance;
 }
 
 .boas-vindas__axo {
@@ -2059,6 +2191,13 @@ html.rolagem-descendo .nav-movel {
   border-radius: var(--raio-card);
   cursor: pointer;
   touch-action: manipulation;
+  transition:
+    border-color var(--dur-ui) var(--curva-saida),
+    transform var(--dur-toque) var(--curva-saida);
+}
+
+.tema-opcao:active {
+  transform: scale(0.97);
 }
 
 .tema-opcao--selecionado {
@@ -2088,6 +2227,19 @@ html.rolagem-descendo .nav-movel {
 .tema-opcao__nome {
   margin-top: var(--espaco-1);
   font-size: 0.875rem;
+}
+
+/* indice do canto: a linha e alvo de toque, entao responde ao dedo com
+   a mesma retracao dos botoes e um lavado leve do acento. a data usa
+   numeral tabular para os dias nao pularem de largura na coluna */
+
+.indice__item:active {
+  transform: scale(0.97);
+  background: color-mix(in srgb, var(--acento) 6%, transparent);
+}
+
+.indice__data {
+  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 47.99rem) {
