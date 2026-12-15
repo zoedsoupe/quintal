@@ -722,26 +722,42 @@
 
 .prosear__rodape,
 .prosear__topo {
-  display: flex;
-  flex-direction: column;
-  gap: var(--espaco-3);
-  max-height: 0;
-  overflow: hidden;
+  display: grid;
+  grid-template-rows: 0fr;
   opacity: 0;
-  visibility: hidden;
+  pointer-events: none;
   transition:
-    opacity var(--transicao),
-    max-height var(--transicao),
-    visibility var(--transicao);
+    grid-template-rows var(--dur-ui) var(--curva-saida),
+    opacity var(--dur-ui) var(--curva-saida);
+}
+
+/* o filho de grid precisa de min-height 0 pra linha 0fr colapsar de
+   verdade, e de overflow hidden pra animação não vazar */
+
+.prosear__topo > *,
+.prosear__rodape > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* topo tem dois filhos (tipos e régua); o interno preserva o
+   alinhamento da fileira com um único filho de grid */
+
+.prosear__topo-interno {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-2);
 }
 
 .prosear:focus-within .prosear__rodape,
 .prosear--expandido .prosear__rodape,
 .prosear:focus-within .prosear__topo,
 .prosear--expandido .prosear__topo {
-  max-height: 12rem;
+  grid-template-rows: 1fr;
   opacity: 1;
-  visibility: visible;
+  pointer-events: auto;
 }
 
 /* ferramentas: clipe a esquerda, atalho sussurrado, anel de progresso
@@ -1126,8 +1142,47 @@
 /* rascunho oferecido de volta na mesma voz quieta do contador */
 
 .prosear__rascunho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-2);
   font-size: 0.875rem;
   color: var(--meta);
+}
+
+.prosear__rascunho[hidden] {
+  display: none;
+}
+
+/* descartar é um link textual quieto, não um segundo botão no card */
+
+.prosear__descartar {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--tinta-suave, var(--meta));
+  text-transform: lowercase;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    color var(--dur-toque) var(--curva-saida),
+    transform var(--dur-toque) var(--curva-saida);
+}
+
+.prosear__descartar:hover {
+  color: var(--acento);
+}
+
+.prosear__descartar:active {
+  transform: scale(0.97);
+}
+
+.prosear__descartar:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+  border-radius: var(--raio);
 }
 
 /* autofill de menção: lista quieta no fluxo, logo depois do campo.
@@ -1140,14 +1195,19 @@
   background: var(--fundo-card);
   border: 1px solid var(--borda-card);
   border-radius: var(--raio);
+  box-shadow: var(--sombra-flutuante), var(--brilho-borda);
 }
 
 .mencoes__item {
   padding: var(--espaco-1) var(--espaco-2);
-  border-radius: var(--raio);
+  border-radius: calc(var(--raio) - 4px);
   font-size: 0.875rem;
   color: var(--meta);
   cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background var(--dur-ui) var(--curva-saida),
+    color var(--dur-ui) var(--curva-saida);
 }
 
 .mencoes__item--ativa,
@@ -1200,13 +1260,28 @@
   gap: var(--espaco-3);
   max-width: 42.5rem;
   margin-block: 0;
-  padding: 0 0 calc(var(--espaco-4) + env(safe-area-inset-bottom, 0px));
+  padding: 0 0
+    calc(
+      var(--espaco-5) + var(--teclado-offset, 0px) +
+        env(safe-area-inset-bottom, 0px)
+    );
   border: 0;
   background: transparent;
 }
 
 /* barra do topo em fluxo: voltar quieto a esquerda, contador e o pill
-   de publicar a direita */
+   de publicar a direita. fosca e sticky pra parecer barra nativa
+   quando o texto rola por baixo, com folga pro notch do iOS */
+
+.prosear--pagina .prosear__barra {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: color-mix(in srgb, var(--fundo) 86%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  padding-top: calc(var(--espaco-2) + env(safe-area-inset-top, 0px));
+}
 
 .prosear__barra {
   display: flex;
@@ -1446,12 +1521,26 @@
 
   .prosear--pagina {
     gap: 0.75rem;
-    /* espaco pro pill flutuante nao cobrir o fim do texto */
-    padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
+    /* espaco pro pill flutuante nao cobrir o fim do texto, mais o
+       teclado virtual medido pelo visualViewport */
+    padding-bottom: calc(
+      4rem + var(--teclado-offset, 0px) + env(safe-area-inset-bottom, 0px)
+    );
   }
 
   /* sem barra no topo: voltar no canto inferior esquerdo, contador e
      pill no inferior direito, tudo fixo e fora do fluxo */
+
+  /* o fosco/sticky da versão de página some no mobile: backdrop-filter
+     vira containing block dos controles fixos e os prendia no topo */
+
+  .prosear--pagina .prosear__barra {
+    position: static;
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    padding-top: 0;
+  }
 
   .prosear__barra {
     min-height: 0;
@@ -2343,6 +2432,13 @@ html.rolagem-descendo .nav-movel {
   .nav-movel,
   .chrome__nav a,
   .nav-movel__icone {
+    transition: none;
+  }
+
+  .prosear__topo,
+  .prosear__rodape,
+  .prosear__descartar,
+  .mencoes__item {
     transition: none;
   }
 }

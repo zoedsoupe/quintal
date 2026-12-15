@@ -394,19 +394,21 @@ defmodule QuintalWeb.ProsaLive do
             <%!-- resposta é prosa com reply: todos os tipos, inclusive
                lero (a resposta falada, com gravador no lugar do texto) --%>
             <div class="prosear__topo">
-              <div class="prosear__tipos" role="radiogroup" aria-label="tipo da prosa">
-                <label :for={{valor, rotulo, placeholder} <- tipos_inline()}>
-                  <input
-                    type="radio"
-                    name="tipo"
-                    value={valor}
-                    checked={valor == @tipo}
-                    data-placeholder={placeholder}
-                  />
-                  {rotulo}
-                </label>
+              <div class="prosear__topo-interno">
+                <div class="prosear__tipos" role="radiogroup" aria-label="tipo da prosa">
+                  <label :for={{valor, rotulo, placeholder} <- tipos_inline()}>
+                    <input
+                      type="radio"
+                      name="tipo"
+                      value={valor}
+                      checked={valor == @tipo}
+                      data-placeholder={placeholder}
+                    />
+                    {rotulo}
+                  </label>
+                </div>
+                <.md_ferramentas />
               </div>
-              <.md_ferramentas />
             </div>
 
             <.campo

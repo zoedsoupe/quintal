@@ -28,16 +28,15 @@ import { hooks as colocatedHooks } from "phoenix-colocated/quintal";
 import topbar from "../vendor/topbar";
 
 // A régua de formatação markdown dos composers (componente
-// `md_ferramentas`): os botões escrevem a sintaxe no cursor e deixam o
-// cursor no lugar certo, estilo app do github, sem mágica de seleção.
-// Depois de cada gesto dispara `input` pro Composer (rascunho,
-// contador, auto-grow) ver a mudança, e devolve o foco pro campo.
+// `md_ferramentas`): os botões escrevem a sintaxe no cursor ou em volta
+// da seleção, estilo app do github. Depois de cada gesto dispara
+// `input` pro Composer (rascunho, contador, auto-grow) ver a mudança, e
+// devolve o foco pro campo.
 
-function mdInsere(campo, snippet, cursorDentro) {
+function mdAplica(campo, texto, inicio, fim) {
   const { selectionStart: s, selectionEnd: e, value } = campo;
-  campo.value = value.slice(0, s) + snippet + value.slice(e);
-  const cursor = s + (cursorDentro ?? snippet.length);
-  campo.setSelectionRange(cursor, cursor);
+  campo.value = value.slice(0, s) + texto + value.slice(e);
+  campo.setSelectionRange(inicio, fim ?? inicio);
   campo.dispatchEvent(new Event("input", { bubbles: true }));
   campo.focus();
 }
@@ -48,16 +47,40 @@ function ligaMd(el, campo) {
     (botao) => {
       botao.addEventListener("click", (e) => {
         e.preventDefault();
+        const { selectionStart: s, selectionEnd: f, value } = campo;
+        const selecao = value.slice(s, f);
         if (botao.dataset.mdWrap !== undefined) {
           const m = botao.dataset.mdWrap;
-          mdInsere(campo, m + m, m.length);
+          if (s !== f) {
+            // envolve a seleção e deixa ela marcada por dentro
+            mdAplica(campo, m + selecao + m, s + m.length, f + m.length);
+          } else {
+            mdAplica(campo, m + m, s + m.length);
+          }
         } else if (botao.dataset.mdPrefix !== undefined) {
-          // prefixo de bloco só faz sentido no começo de linha
-          const antes = campo.value.slice(0, campo.selectionStart);
-          const quebra = antes === "" || antes.endsWith("\n") ? "" : "\n";
-          mdInsere(campo, quebra + botao.dataset.mdPrefix);
+          const p = botao.dataset.mdPrefix;
+          const antes = value.slice(0, s);
+          if (s !== f) {
+            // prefixo em cada linha da seleção, mantendo ela marcada
+            const quebra = antes === "" || antes.endsWith("\n") ? "" : "\n";
+            const prefixado = selecao
+              .split("\n")
+              .map((linha) => p + linha)
+              .join("\n");
+            const inicio = s + quebra.length;
+            mdAplica(campo, quebra + prefixado, inicio, inicio + prefixado.length);
+          } else {
+            // prefixo de bloco só faz sentido no começo de linha
+            const quebra = antes === "" || antes.endsWith("\n") ? "" : "\n";
+            mdAplica(campo, quebra + p, s + quebra.length + p.length);
+          }
         } else {
-          mdInsere(campo, "[]()", 1);
+          if (s !== f) {
+            // o cursor cai dentro dos parênteses pra colar a URL
+            mdAplica(campo, `[${selecao}]()`, s + selecao.length + 3);
+          } else {
+            mdAplica(campo, "[]()", s + 1);
+          }
         }
       });
     },
@@ -159,6 +182,11 @@ const Composer = {
       }
     }
 
+    this.descartar = this.el.querySelector(".prosear__descartar");
+    if (this.descartar) {
+      this.descartar.addEventListener("click", () => this.descartaRascunho());
+    }
+
     this.campo.addEventListener("input", () => {
       this.cresce();
       this.conta();
@@ -212,6 +240,26 @@ const Composer = {
 
     this.ligaMencoes();
 
+    // pagina de escrita: o teclado virtual encolhe a visualViewport sem
+    // encolher a pagina. mede a sobra e entrega pro CSS respirar o texto
+    // acima do teclado (--teclado-offset)
+    if (
+      this.el.classList.contains("prosear--pagina") &&
+      window.visualViewport
+    ) {
+      this._onViewport = () => {
+        const vv = window.visualViewport;
+        const offset = Math.max(
+          0,
+          Math.round(window.innerHeight - vv.height - vv.offsetTop),
+        );
+        this.el.style.setProperty("--teclado-offset", `${offset}px`);
+      };
+      window.visualViewport.addEventListener("resize", this._onViewport);
+      window.visualViewport.addEventListener("scroll", this._onViewport);
+      this._onViewport();
+    }
+
     this.handleEvent("composer-publicado", () => {
       this.campo.value = "";
       if (this.titulo) this.titulo.value = "";
@@ -233,6 +281,10 @@ const Composer = {
 
   destroyed() {
     document.removeEventListener("pointerdown", this.cliqueFora);
+    if (this._onViewport && window.visualViewport) {
+      window.visualViewport.removeEventListener("resize", this._onViewport);
+      window.visualViewport.removeEventListener("scroll", this._onViewport);
+    }
   },
 
   updated() {
@@ -273,6 +325,21 @@ const Composer = {
     this.aberto = false;
     this.campo.blur();
     this.expande();
+  },
+
+  // descartar o rascunho oferecido: apaga a chave local (texto e
+  // título), limpa o campo, esconde o aviso e dispara input pro
+  // auto-grow, contador, anel e botão voltarem ao estado vazio
+  descartaRascunho() {
+    if (this.chave) {
+      rascunhoStore.remove(this.chave);
+      rascunhoStore.remove(this.chave + ":titulo");
+    }
+    this.campo.value = "";
+    if (this.titulo) this.titulo.value = "";
+    if (this.aviso) this.aviso.hidden = true;
+    this.campo.dispatchEvent(new Event("input", { bubbles: true }));
+    this.campo.focus();
   },
 
   cresce() {
@@ -342,6 +409,10 @@ const Composer = {
     this.menu = document.createElement("ul");
     this.menu.className = "mencoes";
     this.menu.hidden = true;
+    this.menu.id = `${this.el.id || "prosear"}-mencoes`;
+    this.menu.setAttribute("role", "listbox");
+    this.menu.setAttribute("aria-label", "mencionar vizinho");
+    this.campo.setAttribute("aria-expanded", "false");
     this.campo.insertAdjacentElement("afterend", this.menu);
 
     this.campo.addEventListener("input", () => this.sugereMencao(vizinhos));
@@ -370,7 +441,9 @@ const Composer = {
     this.mencao.itens.forEach((item, i) => {
       const li = document.createElement("li");
       li.className = "mencoes__item";
+      li.id = `${this.menu.id}-opt-${i}`;
       li.setAttribute("role", "option");
+      li.setAttribute("aria-selected", i === this.mencao.ativa ? "true" : "false");
       li.classList.toggle("mencoes__item--ativa", i === this.mencao.ativa);
       li.textContent = item.nome ? `${item.nome} (@${item.handle})` : `@${item.handle}`;
       // pointerdown com preventDefault: o foco fica no campo e a
@@ -383,6 +456,12 @@ const Composer = {
     });
 
     this.menu.hidden = false;
+    this.campo.setAttribute("aria-expanded", "true");
+    this.campo.setAttribute("aria-controls", this.menu.id);
+    this.campo.setAttribute(
+      "aria-activedescendant",
+      `${this.menu.id}-opt-${this.mencao.ativa}`,
+    );
   },
 
   // setas navegam, enter/tab insere, escape so fecha o menu (o composer
@@ -425,6 +504,10 @@ const Composer = {
 
   fechaMencao() {
     if (this.menu) this.menu.hidden = true;
+    if (this.campo) {
+      this.campo.removeAttribute("aria-activedescendant");
+      this.campo.setAttribute("aria-expanded", "false");
+    }
     this.mencao = null;
   },
 };

@@ -129,22 +129,24 @@ defmodule QuintalWeb.Components do
       data-mencoes={@mencoes != [] && JSON.encode!(@mencoes)}
     >
       <div class="prosear__topo">
-        <div class="prosear__tipos" role="radiogroup" aria-label="tipo da prosa">
-          <label :for={{valor, rotulo, placeholder} <- tipos_inline()}>
-            <input
-              type="radio"
-              name="tipo"
-              value={valor}
-              checked={valor == @tipo}
-              data-placeholder={placeholder}
-            />
-            {rotulo}
-          </label>
-          <%!-- ensaio é modo foco, não tipo do card: um link com cara de
-               pill leva pra página de escrita --%>
-          <.link navigate={~p"/prosear?tipo=ensaio"} class="prosear__tipo-link">ensaio</.link>
+        <div class="prosear__topo-interno">
+          <div class="prosear__tipos" role="radiogroup" aria-label="tipo da prosa">
+            <label :for={{valor, rotulo, placeholder} <- tipos_inline()}>
+              <input
+                type="radio"
+                name="tipo"
+                value={valor}
+                checked={valor == @tipo}
+                data-placeholder={placeholder}
+              />
+              {rotulo}
+            </label>
+            <%!-- ensaio é modo foco, não tipo do card: um link com cara de
+                 pill leva pra página de escrita --%>
+            <.link navigate={~p"/prosear?tipo=ensaio"} class="prosear__tipo-link">ensaio</.link>
+          </div>
+          <.md_ferramentas />
         </div>
-        <.md_ferramentas />
       </div>
 
       <.campo
@@ -157,7 +159,10 @@ defmodule QuintalWeb.Components do
         required={@tipo != "lero"}
         phx-debounce="blur"
       />
-      <p class="prosear__rascunho" hidden>deixou uma prosa pela metade aqui</p>
+      <p class="prosear__rascunho" hidden>
+        <span>deixou uma prosa pela metade aqui</span>
+        <button type="button" class="prosear__descartar">descartar</button>
+      </p>
       <.lero_gravador uploads={@uploads} />
 
       <div
@@ -270,7 +275,10 @@ defmodule QuintalWeb.Components do
         required={@tipo != "lero"}
         phx-debounce="blur"
       />
-      <p class="prosear__rascunho" hidden>deixou uma prosa pela metade aqui</p>
+      <p class="prosear__rascunho" hidden>
+        <span>deixou uma prosa pela metade aqui</span>
+        <button type="button" class="prosear__descartar">descartar</button>
+      </p>
 
       <%!-- lero é a prosa falada: o gravador entra no lugar do texto
            (CSS :has no radio), e a gravação sobe pelo upload :audio
