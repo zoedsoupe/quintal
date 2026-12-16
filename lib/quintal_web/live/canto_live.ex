@@ -49,9 +49,24 @@ defmodule QuintalWeb.CantoLive do
 
   # swatches do modo arrumar: fundo e acento de cada preset (spec 7.2)
   @presets [
-    {"papel", %{fundo: "#faf6f1", acento: "#7663ab"}},
-    {"madrugada", %{fundo: "#14101c", acento: "#b9a7e0"}},
-    {"gloss", %{fundo: "#fff5fa", acento: "#dc006b"}}
+    {"papel",
+     %{
+       fundo: "#faf6f1",
+       acento: "#7663ab",
+       swatches: ["#7663ab", "#a8446c", "#2d6e4c", "#9c5723", "#2b6485"]
+     }},
+    {"madrugada",
+     %{
+       fundo: "#14101c",
+       acento: "#b9a7e0",
+       swatches: ["#b9a7e0", "#f0a8cc", "#7dd3a8", "#f0b97a", "#7ec4e8"]
+     }},
+    {"gloss",
+     %{
+       fundo: "#fff5fa",
+       acento: "#dc006b",
+       swatches: ["#dc006b", "#1f7985", "#7654b8", "#b34712", "#2b6f47"]
+     }}
   ]
 
   @impl true
@@ -459,6 +474,19 @@ defmodule QuintalWeb.CantoLive do
     Enum.find_value(@presets, fn {nome, preset} -> if nome == tema, do: preset.acento end)
   end
 
+  defp preset_swatches(tema) do
+    Enum.find_value(@presets, fn {nome, preset} -> if nome == tema, do: preset.swatches end) || []
+  end
+
+  # acento em uso no modo arrumar: o customizado do canto ou o do preset
+  defp cor_atual(%Canto{cor: cor, tema: tema}) do
+    cor || preset_acento(tema) || preset_acento("papel")
+  end
+
+  defp swatch_corrente?(canto, cor) do
+    String.downcase(cor_atual(canto)) == String.downcase(cor)
+  end
+
   # blocos que a interface conhece: records antigos podem trazer "bio"
   # de quando ela era bloco; hoje ela mora no cabeçalho
   defp normaliza_blocos(%Canto{blocos: blocos} = canto) when is_list(blocos) do
@@ -520,37 +548,55 @@ defmodule QuintalWeb.CantoLive do
         :if={@encontrou}
         class="canto-tema"
         data-theme={if @canto.tema != "papel", do: @canto.tema}
-        style={@canto.cor && "--acento: #{@canto.cor}"}
+        style={QuintalWeb.TemaPlug.estilo_acento(@canto.cor)}
         phx-hook="TemaCanto"
         id="canto-tema"
       >
         <div :if={@arrumar} class="arrumar__barra">
-          <div class="arrumar__temas">
-            <button
-              :for={{tema, preset} <- @presets}
-              type="button"
-              class={["arrumar__tema", @canto.tema == tema && "arrumar__tema--selecionado"]}
-              phx-click="tema"
-              phx-value-tema={tema}
-              aria-pressed={@canto.tema == tema}
-            >
-              <span
-                class="arrumar__mini"
-                style={"background: #{preset.fundo}; border-color: #{preset.acento}"}
-                aria-hidden="true"
-              ></span>
-              {tema}
-            </button>
-          </div>
+          <div class="arrumar__controles">
+            <div class="arrumar__temas">
+              <button
+                :for={{tema, preset} <- @presets}
+                type="button"
+                class={["arrumar__tema", @canto.tema == tema && "arrumar__tema--selecionado"]}
+                phx-click="tema"
+                phx-value-tema={tema}
+                aria-pressed={@canto.tema == tema}
+              >
+                <span
+                  class="arrumar__mini"
+                  style={"background: #{preset.fundo}; border-color: #{preset.acento}"}
+                  aria-hidden="true"
+                ></span>
+                {tema}
+              </button>
+            </div>
 
-          <input
-            type="color"
-            name="cor"
-            class="arrumar__cor"
-            value={@canto.cor || preset_acento(@canto.tema)}
-            phx-change="cor"
-            aria-label="cor de acento"
-          />
+            <div class="arrumar__cores" role="group" aria-label="cores de acento">
+              <button
+                :for={cor <- preset_swatches(@canto.tema)}
+                type="button"
+                class={[
+                  "arrumar__swatch",
+                  swatch_corrente?(@canto, cor) && "arrumar__swatch--selecionado"
+                ]}
+                style={"background: #{cor}"}
+                phx-click="cor"
+                phx-value-cor={cor}
+                aria-label={"cor #{cor}"}
+                aria-pressed={swatch_corrente?(@canto, cor)}
+              ></button>
+
+              <input
+                type="color"
+                name="cor"
+                class="arrumar__cor"
+                value={cor_atual(@canto)}
+                phx-change="cor"
+                aria-label="outra cor de acento"
+              />
+            </div>
+          </div>
 
           <%!-- o id gira a cada autosave: nó novo, animação recomeça --%>
           <span

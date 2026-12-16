@@ -16,6 +16,9 @@ defmodule QuintalWeb.TemaPlug do
 
   alias Quintal.Repo
 
+  @tinta_escura "#14101c"
+  @tinta_clara "#faf6f1"
+
   def init(opts), do: opts
 
   def call(conn, _opts) do
@@ -29,6 +32,50 @@ defmodule QuintalWeb.TemaPlug do
     |> assign(:tema, if(canto && canto.tema != "papel", do: canto.tema))
     |> assign(:cor, canto && canto.cor)
   end
+
+  @doc """
+  Tinta legível em cima de uma cor de acento customizada (WCAG 2.1).
+
+  Escura sobre acento claro, clara sobre acento escuro. `nil` ou um
+  valor fora do formato `#rrggbb` não têm tinta: quem decide é o tema.
+  """
+  def tinta_no_acento(cor) when is_binary(cor) do
+    case Regex.run(~r/\A#([0-9a-fA-F]{6})\z/, cor) do
+      [_, hex] ->
+        if luminancia(hex) > 0.179, do: @tinta_escura, else: @tinta_clara
+
+      nil ->
+        nil
+    end
+  end
+
+  def tinta_no_acento(_cor), do: nil
+
+  @doc """
+  Estilo inline do acento: a cor e, quando é um hex válido, a tinta
+  que passa em AA em cima dela. Cor livre (fora do hex) segue sozinha,
+  como já era; vazio não gera estilo.
+  """
+  def estilo_acento(cor) when is_binary(cor) and cor != "" do
+    case tinta_no_acento(cor) do
+      nil -> "--acento: #{cor}"
+      tinta -> "--acento: #{cor}; --tinta-no-acento: #{tinta}"
+    end
+  end
+
+  def estilo_acento(_cor), do: nil
+
+  defp luminancia(hex) do
+    <<r::binary-size(2), g::binary-size(2), b::binary-size(2)>> = hex
+    {r, _} = Integer.parse(r, 16)
+    {g, _} = Integer.parse(g, 16)
+    {b, _} = Integer.parse(b, 16)
+
+    0.2126 * lineariza(r / 255.0) + 0.7152 * lineariza(g / 255.0) + 0.0722 * lineariza(b / 255.0)
+  end
+
+  defp lineariza(canal) when canal <= 0.03928, do: canal / 12.92
+  defp lineariza(canal), do: :math.pow((canal + 0.055) / 1.055, 2.4)
 
   # uma query, sem preload: o plug roda em todo request e só precisa de
   # tema e cor (Cantos.get/1 traria a identidade junto, desperdiçada)

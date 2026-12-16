@@ -514,9 +514,14 @@ const Composer = {
 
 // ArrumarBlocos: drag and drop nativo dos blocos do canto no desktop
 // (briefing 5.3). no mobile as setas de cada bloco fazem o trabalho.
+// o alvo do drop ganha um indicador calmo (antes/depois pela metade do
+// ponteiro) e cada reordenação — arrastada ou pelas setas — anima com
+// FLIP, sem mudar a ordem no servidor.
 const ArrumarBlocos = {
   mounted() {
     this.arrastado = null;
+    this.alvo = null;
+    this.posicoes = null;
 
     this.el.addEventListener("dragstart", (e) => {
       const bloco = e.target.closest("[data-bloco]");
@@ -524,6 +529,7 @@ const ArrumarBlocos = {
       this.arrastado = bloco;
       bloco.classList.add("canto-bloco--arrastando");
       e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", bloco.dataset.bloco || "");
     });
 
     this.el.addEventListener("dragend", () => {
@@ -531,29 +537,125 @@ const ArrumarBlocos = {
         this.arrastado.classList.remove("canto-bloco--arrastando");
       }
       this.arrastado = null;
+      this.limparAlvo();
     });
 
     this.el.addEventListener("dragover", (e) => {
       e.preventDefault();
       e.dataTransfer.dropEffect = "move";
+      if (!this.arrastado) return;
+
+      const alvo = e.target.closest("[data-bloco]");
+      if (!alvo || alvo === this.arrastado) {
+        this.limparAlvo();
+        return;
+      }
+
+      const caixa = alvo.getBoundingClientRect();
+      const antes = e.clientY < caixa.top + caixa.height / 2;
+      if (this.alvo && this.alvo.bloco === alvo && this.alvo.antes === antes) return;
+
+      this.marcarAlvo(alvo, antes);
+    });
+
+    this.el.addEventListener("dragleave", (e) => {
+      const bloco = e.target.closest("[data-bloco]");
+      // trocar entre filhos do mesmo bloco não apaga o indicador
+      if (bloco && e.relatedTarget && bloco.contains(e.relatedTarget)) return;
+      this.limparAlvo();
     });
 
     this.el.addEventListener("drop", (e) => {
       e.preventDefault();
-      const alvo = e.target.closest("[data-bloco]");
-      if (!alvo || !this.arrastado || alvo === this.arrastado) return;
+      const alvo = this.alvo || this.alvoPeloAlvo(e.target, e.clientY);
+      const arrastado = this.arrastado;
+      this.limparAlvo();
+      if (!alvo || !arrastado || alvo.bloco === arrastado) return;
 
-      const blocos = [...this.el.querySelectorAll("[data-bloco]")];
-      if (blocos.indexOf(this.arrastado) < blocos.indexOf(alvo)) {
-        alvo.after(this.arrastado);
-      } else {
-        alvo.before(this.arrastado);
-      }
+      if (alvo.antes) alvo.bloco.before(arrastado);
+      else alvo.bloco.after(arrastado);
 
       const ordem = [...this.el.querySelectorAll("[data-bloco]")].map(
         (b) => b.dataset.bloco,
       );
       this.pushEvent("reordenar", { ordem });
+    });
+  },
+
+  alvoPeloAlvo(elemento, clientY) {
+    const bloco = elemento.closest("[data-bloco]");
+    if (!bloco || bloco === this.arrastado) return null;
+    const caixa = bloco.getBoundingClientRect();
+    return { bloco, antes: clientY < caixa.top + caixa.height / 2 };
+  },
+
+  marcarAlvo(bloco, antes) {
+    this.limparAlvo();
+    this.alvo = { bloco, antes };
+    bloco.classList.add("canto-bloco--alvo");
+    bloco.classList.add(
+      antes ? "canto-bloco--alvo-antes" : "canto-bloco--alvo-depois",
+    );
+  },
+
+  limparAlvo() {
+    this.alvo = null;
+    this.el
+      .querySelectorAll(
+        ".canto-bloco--alvo, .canto-bloco--alvo-antes, .canto-bloco--alvo-depois",
+      )
+      .forEach((bloco) =>
+        bloco.classList.remove(
+          "canto-bloco--alvo",
+          "canto-bloco--alvo-antes",
+          "canto-bloco--alvo-depois",
+        ),
+      );
+  },
+
+  // beforeUpdate guarda onde cada bloco estava; updated mede de novo e
+  // anima a diferença, então subir/descer por botão desliza como um
+  // gesto nativo em vez de saltar.
+  beforeUpdate() {
+    this.posicoes = new Map(
+      [...this.el.querySelectorAll("[data-bloco]")].map((bloco) => [
+        bloco.dataset.bloco,
+        bloco.getBoundingClientRect().top,
+      ]),
+    );
+  },
+
+  updated() {
+    const antes = this.posicoes;
+    this.posicoes = null;
+    if (!antes || window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return;
+
+    this.el.querySelectorAll("[data-bloco]").forEach((bloco) => {
+      const antesTop = antes.get(bloco.dataset.bloco);
+      if (antesTop === undefined) return;
+
+      const deltaY = antesTop - bloco.getBoundingClientRect().top;
+      if (Math.abs(deltaY) <= 1) return;
+
+      bloco.style.transition = "none";
+      bloco.style.transform = `translateY(${deltaY}px)`;
+      bloco.getBoundingClientRect();
+
+      const limpar = () => {
+        bloco.style.transition = "";
+        bloco.style.transform = "";
+        bloco.removeEventListener("transitionend", limpar);
+      };
+
+      requestAnimationFrame(() => {
+        bloco.style.transition =
+          "transform var(--dur-ui, 200ms) var(--curva-saida, cubic-bezier(0.22, 1, 0.36, 1))";
+        bloco.style.transform = "";
+      });
+
+      bloco.addEventListener("transitionend", limpar);
+      window.setTimeout(limpar, 400);
     });
   },
 };
@@ -1195,17 +1297,61 @@ const AudioPlayer = {
   },
 };
 
+// tintaNoAcento: espelho no cliente do guardrail WCAG 2.1 do
+// TemaPlug.tinta_no_acento/1. acento claro pede tinta escura e vice-versa;
+// o que não é hex #rrggbb não tem tinta própria e volta pro tema.
+function tintaNoAcento(hex) {
+  const achado = typeof hex === "string" && /^#[0-9a-f]{6}$/i.exec(hex);
+  if (!achado) return null;
+
+  const valor = parseInt(hex.slice(1), 16);
+  const canais = [(valor >> 16) & 255, (valor >> 8) & 255, valor & 255].map(
+    (canal) => {
+      const c = canal / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    },
+  );
+  const luminancia =
+    0.2126 * canais[0] + 0.7152 * canais[1] + 0.0722 * canais[2];
+
+  return luminancia > 0.179 ? "#14101c" : "#faf6f1";
+}
+
+// a barra do navegador veste o fundo do canto. o chrome escolhe a
+// primeira meta theme-color sem media, então a dinâmica mora antes das
+// estáticas no <head>; sem canto tematizado, ela some e as metas do
+// sistema voltam a decidir.
+function atualizaThemeColorDinamico() {
+  const fundo = getComputedStyle(document.documentElement)
+    .getPropertyValue("--fundo")
+    .trim();
+  if (!fundo) return;
+
+  let meta = document.querySelector(
+    'meta[name="theme-color"][data-dinamico="true"]',
+  );
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.name = "theme-color";
+    meta.dataset.dinamico = "true";
+    document.head.prepend(meta);
+  }
+  meta.setAttribute("content", fundo);
+}
+
 // TemaCanto: visitar um canto veste a página inteira com o tema dele,
 // não só o miolo (o chrome mora fora do wrapper .canto-tema). espelha
-// o data-theme e o --acento do wrapper no <html> e devolve o tema
-// anterior ao sair. na carga cheia o TemaPlug já estampa o tema certo;
-// o hook cobre a navegação viva, que não passa pelo plug.
+// o data-theme, o --acento e a tinta no acento do wrapper no <html> e
+// devolve o que havia antes ao sair. na carga cheia o TemaPlug já
+// estampa o tema certo; o hook cobre a navegação viva, que não passa
+// pelo plug.
 const TemaCanto = {
   mounted() {
     const raiz = document.documentElement;
     this.antes = {
       tema: raiz.getAttribute("data-theme"),
       acento: raiz.style.getPropertyValue("--acento"),
+      tinta: raiz.style.getPropertyValue("--tinta-no-acento"),
     };
     this.espelhar();
     this.atualizarThemeColor();
@@ -1222,6 +1368,9 @@ const TemaCanto = {
     else raiz.removeAttribute("data-theme");
     if (this.antes.acento) raiz.style.setProperty("--acento", this.antes.acento);
     else raiz.style.removeProperty("--acento");
+    if (this.antes.tinta)
+      raiz.style.setProperty("--tinta-no-acento", this.antes.tinta);
+    else raiz.style.removeProperty("--tinta-no-acento");
 
     const meta = document.querySelector('meta[name="theme-color"][data-dinamico="true"]');
     if (meta) meta.remove();
@@ -1231,46 +1380,51 @@ const TemaCanto = {
     const raiz = document.documentElement;
     const tema = this.el.getAttribute("data-theme");
     const acento = this.el.style.getPropertyValue("--acento");
+    const tintaInline = this.el.style.getPropertyValue("--tinta-no-acento");
     if (tema) raiz.setAttribute("data-theme", tema);
     else raiz.removeAttribute("data-theme");
-    if (acento) raiz.style.setProperty("--acento", acento);
-    else raiz.style.removeProperty("--acento");
+    if (acento) {
+      raiz.style.setProperty("--acento", acento);
+      const tinta = tintaInline || tintaNoAcento(acento);
+      if (tinta) raiz.style.setProperty("--tinta-no-acento", tinta);
+      else raiz.style.removeProperty("--tinta-no-acento");
+    } else {
+      raiz.style.removeProperty("--acento");
+      raiz.style.removeProperty("--tinta-no-acento");
+    }
   },
 
-  // a barra do navegador veste o fundo do canto visitado. o chrome
-  // escolhe a primeira meta theme-color sem media, então a dinâmica
-  // mora antes das estáticas no <head>; ao sair, ela some e as metas
-  // do sistema voltam a decidir.
   atualizarThemeColor() {
-    const fundo = getComputedStyle(document.documentElement)
-      .getPropertyValue("--fundo")
-      .trim();
-    if (!fundo) return;
-
-    let meta = document.querySelector('meta[name="theme-color"][data-dinamico="true"]');
-    if (!meta) {
-      meta = document.createElement("meta");
-      meta.name = "theme-color";
-      meta.dataset.dinamico = "true";
-      document.head.prepend(meta);
-    }
-    meta.setAttribute("content", fundo);
+    atualizaThemeColorDinamico();
   },
 };
 
 // aplicar-tema: o canto guardou tema/cor novos; espelha no <html> para o
 // site inteiro sem esperar o próximo carregamento (o TemaPlug estampa no
 // root layout a cada página cheia). papel volta ao default sem atributo,
-// deixando a lamparina (prefers-color-scheme) decidir a noite.
+// deixando a lamparina (prefers-color-scheme) decidir a noite. a tinta
+// no acento acompanha a cor, e a meta theme-color acompanha o preset.
 window.addEventListener("phx:aplicar-tema", (e) => {
   const raiz = document.documentElement;
   const { tema, cor } = e.detail;
+  const temaAntes = raiz.getAttribute("data-theme");
 
   if (tema && tema !== "papel") raiz.dataset.theme = tema;
   else delete raiz.dataset.theme;
 
-  if (cor) raiz.style.setProperty("--acento", cor);
-  else raiz.style.removeProperty("--acento");
+  if (cor) {
+    raiz.style.setProperty("--acento", cor);
+    const tinta = tintaNoAcento(cor);
+    if (tinta) raiz.style.setProperty("--tinta-no-acento", tinta);
+    else raiz.style.removeProperty("--tinta-no-acento");
+  } else {
+    raiz.style.removeProperty("--acento");
+    raiz.style.removeProperty("--tinta-no-acento");
+  }
+
+  if (temaAntes !== raiz.getAttribute("data-theme")) {
+    atualizaThemeColorDinamico();
+  }
 });
 
 const csrfToken = document
@@ -1294,6 +1448,10 @@ const AvatarUpload = {
     });
   },
 
+  destroyed() {
+    if (this.recorteFechar) this.recorteFechar();
+  },
+
   abrirRecorte(file) {
     const url = URL.createObjectURL(file);
     const img = new Image();
@@ -1311,18 +1469,32 @@ const AvatarUpload = {
 
     const overlay = document.createElement("div");
     overlay.className = "canto__recorte";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-label", "recortar foto do canto");
+    overlay.setAttribute("aria-describedby", "canto-recorte-ajuda");
+    overlay.setAttribute("tabindex", "-1");
     overlay.innerHTML = `
-      <div class="canto__recorte-area"><img alt=""></div>
-      <input type="range" class="canto__recorte-zoom" aria-label="zoom"
-             min="${minZoom}" max="${minZoom * 4}" step="${minZoom / 100}" value="${zoom}">
-      <div class="canto__recorte-acoes">
-        <button type="button" class="botao" data-usar>usar essa foto</button>
-        <button type="button" class="botao botao--fantasma" data-cancelar>cancelar</button>
+      <div class="canto__recorte-caixa">
+        <p class="canto__recorte-titulo">arruma a foto</p>
+        <p class="canto__recorte-ajuda" id="canto-recorte-ajuda">
+          arrasta pra enquadrar. com dois dedos (ou no controle abaixo) dá zoom.
+        </p>
+        <div class="canto__recorte-palco">
+          <div class="canto__recorte-area"><img alt=""></div>
+        </div>
+        <input type="range" class="canto__recorte-zoom" aria-label="zoom"
+               min="${minZoom}" max="${minZoom * 4}" step="${minZoom / 100}" value="${zoom}">
+        <div class="canto__recorte-acoes">
+          <button type="button" class="botao" data-usar>usar essa foto</button>
+          <button type="button" class="botao botao--fantasma" data-cancelar>cancelar</button>
+        </div>
       </div>`;
 
     const area = overlay.querySelector(".canto__recorte-area");
     const foto = overlay.querySelector("img");
     const slider = overlay.querySelector(".canto__recorte-zoom");
+    const focoAnterior = document.activeElement;
     foto.src = url;
 
     const desenhar = () => {
@@ -1333,31 +1505,109 @@ const AvatarUpload = {
       foto.style.width = `${img.width * zoom}px`;
     };
 
-    area.addEventListener("pointerdown", (e) => {
-      area.setPointerCapture(e.pointerId);
-      const origem = { x: e.clientX - dx, y: e.clientY - dy };
-      const mover = (ev) => {
-        dx = ev.clientX - origem.x;
-        dy = ev.clientY - origem.y;
-        desenhar();
+    // um dedo/mouse faz pan; dois fazem pinch-to-zoom ancorado no ponto
+    // sob os dedos. guardar os ponteiros num Map evita saltos quando um
+    // dedo levanta e o outro continua: o pan recomeça da posição atual.
+    const ponteiros = new Map();
+    let pinca = null;
+
+    const meio = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    const distancia = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    const limitarZoom = (valor) =>
+      Math.min(minZoom * 4, Math.max(minZoom, valor));
+    const posicaoNaArea = (x, y) => {
+      const caixa = area.getBoundingClientRect();
+      return { x: x - caixa.left, y: y - caixa.top };
+    };
+
+    const comecarPinca = () => {
+      const [a, b] = [...ponteiros.values()];
+      const centro = posicaoNaArea(meio(a, b).x, meio(a, b).y);
+      pinca = {
+        distancia: Math.max(1, distancia(a, b)),
+        zoom,
+        ancora: {
+          x: (centro.x - dx) / zoom,
+          y: (centro.y - dy) / zoom,
+        },
       };
-      area.addEventListener("pointermove", mover);
-      area.addEventListener("pointerup", () => area.removeEventListener("pointermove", mover), { once: true });
+    };
+
+    area.addEventListener("pointerdown", (e) => {
+      try {
+        area.setPointerCapture(e.pointerId);
+      } catch {}
+      ponteiros.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (ponteiros.size === 2) comecarPinca();
     });
+
+    area.addEventListener("pointermove", (e) => {
+      const anterior = ponteiros.get(e.pointerId);
+      if (!anterior) return;
+      ponteiros.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (ponteiros.size === 1) {
+        dx += e.clientX - anterior.x;
+        dy += e.clientY - anterior.y;
+        desenhar();
+      } else if (ponteiros.size === 2 && pinca) {
+        const [a, b] = [...ponteiros.values()];
+        const centro = posicaoNaArea(meio(a, b).x, meio(a, b).y);
+        zoom = limitarZoom(pinca.zoom * (distancia(a, b) / pinca.distancia));
+        dx = centro.x - pinca.ancora.x * zoom;
+        dy = centro.y - pinca.ancora.y * zoom;
+        slider.value = zoom;
+        desenhar();
+      }
+    });
+
+    const soltarPonteiro = (e) => {
+      ponteiros.delete(e.pointerId);
+      if (area.hasPointerCapture?.(e.pointerId))
+        area.releasePointerCapture(e.pointerId);
+      // com um dedo só, o pan segue da posição atual do dedo restante
+      if (ponteiros.size < 2) pinca = null;
+    };
+
+    area.addEventListener("pointerup", soltarPonteiro);
+    area.addEventListener("pointercancel", soltarPonteiro);
 
     slider.addEventListener("input", () => {
       const centro = { x: (TAM / 2 - dx) / zoom, y: (TAM / 2 - dy) / zoom };
-      zoom = parseFloat(slider.value);
+      zoom = limitarZoom(parseFloat(slider.value));
+      slider.value = zoom;
       dx = TAM / 2 - centro.x * zoom;
       dy = TAM / 2 - centro.y * zoom;
       desenhar();
     });
 
-    const fechar = () => {
-      URL.revokeObjectURL(url);
-      overlay.remove();
+    const aoTecla = (e) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      fechar();
     };
 
+    const fechar = () => {
+      document.removeEventListener("keydown", aoTecla);
+      URL.revokeObjectURL(url);
+      overlay.remove();
+      this.recorteFechar = null;
+      if (
+        focoAnterior &&
+        focoAnterior !== document.body &&
+        focoAnterior.isConnected &&
+        typeof focoAnterior.focus === "function"
+      ) {
+        focoAnterior.focus();
+      }
+    };
+
+    this.recorteFechar = fechar;
+    document.addEventListener("keydown", aoTecla);
+
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) fechar();
+    });
     overlay.querySelector("[data-cancelar]").addEventListener("click", fechar);
     overlay.querySelector("[data-usar]").addEventListener("click", () => {
       const escala = 512 / TAM;
@@ -1380,6 +1630,7 @@ const AvatarUpload = {
 
     desenhar();
     this.el.appendChild(overlay);
+    overlay.querySelector("[data-usar]").focus();
   },
 };
 

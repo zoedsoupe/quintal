@@ -18,7 +18,7 @@
   text-decoration: none;
   cursor: pointer;
   background: var(--acento);
-  color: var(--fundo);
+  color: var(--tinta-no-acento, var(--fundo));
   touch-action: manipulation;
   transition:
     background var(--transicao),
@@ -2173,7 +2173,7 @@
   padding: var(--espaco-1) var(--espaco-3);
   border-radius: var(--raio-pill);
   background: var(--acento);
-  color: var(--fundo);
+  color: var(--tinta-no-acento, var(--fundo));
   text-decoration: none;
   transform: translateY(-400%);
 }
@@ -2904,7 +2904,7 @@ html.rolagem-descendo .nav-movel {
 
 .confirmacao__botao--confirmar {
   background: var(--acento);
-  color: var(--fundo-card);
+  color: var(--tinta-no-acento, var(--fundo));
 }
 
 .confirmacao__botao--confirmar:hover {

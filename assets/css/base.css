@@ -158,5 +158,5 @@ code {
 
 ::selection {
   background: var(--acento);
-  color: var(--fundo);
+  color: var(--tinta-no-acento, var(--fundo));
 }

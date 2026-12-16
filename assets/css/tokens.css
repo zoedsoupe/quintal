@@ -9,6 +9,10 @@
   --fundo: #faf6f1;
   --tinta: #2e2833;
   --acento: #7663ab;
+  /* tinta que passa em AA em cima do acento: o fundo do tema por
+     padrao. acento customizado sobrescreve inline com o calculo WCAG
+     (TemaPlug.tinta_no_acento/1); cada tema redefine junto do fundo */
+  --tinta-no-acento: var(--fundo);
   --acento-2: #c04075;
   /* sussurro: bordas e decoracao, nao passa em AA como texto.
      meta: texto secundario, AA garantido em cima de fundo (spec 7.2) */
@@ -82,6 +86,7 @@
     --fundo: #1d1923;
     --tinta: #e8e2ee;
     --acento: #a493cc;
+    --tinta-no-acento: var(--fundo);
     --acento-2: #e2a3bf;
     --sussurro: #4a4156;
     --meta: #aca1c0;
@@ -104,6 +109,7 @@
   --fundo: #14101c;
   --tinta: #ece6f2;
   --acento: #b9a7e0;
+  --tinta-no-acento: var(--fundo);
   --acento-2: #f0a8cc;
   --sussurro: #5a4f6b;
   --meta: #a89cc4;
@@ -124,6 +130,7 @@
   --fundo: #fff5fa;
   --tinta: #3d2b3a;
   --acento: #dc006b;
+  --tinta-no-acento: var(--fundo);
   --acento-2: #1f7985;
   --sussurro: #e5c4d8;
   --meta: #865274;

@@ -141,11 +141,52 @@
   inset: 0;
   z-index: 40;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
+  padding: calc(var(--espaco-4) + env(safe-area-inset-top, 0px)) var(--espaco-3)
+    calc(var(--espaco-4) + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  background: color-mix(in srgb, #14101c 76%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* o cartão do recorte veste o tema atual: texto, slider e botões ficam
+   legíveis nos quatro temas, inclusive em cima do backdrop escuro */
+
+.canto__recorte-caixa {
+  display: flex;
+  flex-direction: column;
   gap: var(--espaco-3);
-  background: color-mix(in srgb, var(--fundo) 94%, transparent);
+  width: min(100%, 22rem);
+  padding: var(--espaco-3);
+  background: var(--fundo-card);
+  border: 1px solid var(--borda-card);
+  border-radius: var(--raio-card);
+  box-shadow: var(--sombra-flutuante);
+  color: var(--tinta);
+  text-align: center;
+}
+
+.canto__recorte-titulo {
+  margin: 0;
+  font-family: var(--fonte-leitura);
+  font-size: 1.125rem;
+}
+
+.canto__recorte-ajuda {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--meta);
+}
+
+.canto__recorte-palco {
+  display: grid;
+  place-items: center;
+  padding: var(--espaco-1);
+  border-radius: var(--raio-card);
+  background: color-mix(in srgb, #14101c 55%, transparent);
 }
 
 .canto__recorte-area {
@@ -154,8 +195,11 @@
   position: relative;
   overflow: hidden;
   border-radius: 50%;
-  border: 2px solid var(--sussurro);
-  background: var(--fundo);
+  border: 2px solid color-mix(in srgb, #faf6f1 85%, transparent);
+  background: #14101c;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, #14101c 35%, transparent),
+    0 12px 32px rgba(0, 0, 0, 0.35);
   touch-action: none;
   cursor: grab;
 }
@@ -175,13 +219,27 @@
 }
 
 .canto__recorte-zoom {
-  width: 280px;
+  width: 100%;
+  max-width: 280px;
+  align-self: center;
   accent-color: var(--acento);
 }
 
 .canto__recorte-acoes {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--espaco-2);
+}
+
+@media (max-width: 23rem) {
+  .canto__recorte {
+    padding-inline: var(--espaco-1);
+  }
+
+  .canto__recorte-caixa {
+    padding: var(--espaco-2);
+  }
 }
 
 .canto__acoes {
@@ -228,11 +286,39 @@
   display: flex;
   align-items: center;
   gap: var(--espaco-3);
+  max-width: calc(100vw - var(--espaco-4));
   padding: var(--espaco-2) var(--espaco-3);
-  background: var(--fundo-card);
+  background: color-mix(in srgb, var(--fundo-card) 88%, transparent);
   border: 1px solid var(--borda-card);
   border-radius: var(--raio-pill);
   box-shadow: var(--sombra-flutuante);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .arrumar__barra {
+    animation: arrumar-entra var(--dur-tela) var(--curva-saida) both;
+  }
+}
+
+@keyframes arrumar-entra {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 0.75rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(-50%);
+  }
+}
+
+.arrumar__controles {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  min-width: 0;
 }
 
 .arrumar__temas {
@@ -268,6 +354,41 @@
   outline-offset: 2px;
 }
 
+.arrumar__cores {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-1);
+  flex: none;
+}
+
+.arrumar__swatch {
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--tinta) 22%, transparent);
+  border-radius: 50%;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform var(--dur-toque) var(--curva-saida),
+    box-shadow var(--dur-ui) var(--curva-saida);
+}
+
+.arrumar__swatch:hover {
+  transform: scale(1.08);
+}
+
+.arrumar__swatch:active {
+  transform: scale(0.92);
+}
+
+.arrumar__swatch--selecionado,
+.arrumar__swatch:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+}
+
 .arrumar__cor {
   width: 2rem;
   height: 2rem;
@@ -294,22 +415,71 @@
   background: var(--acento-2-hover);
 }
 
-/* no mobile a pill flutua acima da barra inferior de navegacao */
+/* no mobile a pill encosta na base (a navegacao some enquanto arruma) e
+   os controles rolam dentro dela, com o "pronto" sempre a vista */
 
 @media (max-width: 47.99rem) {
   .canto__link-form {
     grid-template-columns: 1fr;
   }
 
+  /* arrumando, a barra de baixo some: o gesto da vez é enfeitar a casa */
+  .chrome:has(.arrumar__barra) .nav-movel {
+    display: none;
+  }
+
   .arrumar__barra {
-    bottom: calc(3.75rem + env(safe-area-inset-bottom, 0px));
-    max-width: calc(100vw - var(--espaco-3));
+    bottom: calc(var(--espaco-3) + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - var(--espaco-4));
+    gap: var(--espaco-2);
+    padding-inline: var(--espaco-2);
+  }
+
+  .arrumar__controles {
+    flex: 1 1 auto;
+    min-width: 0;
     overflow-x: auto;
+    padding-inline: 0.25rem;
+    scroll-padding-inline: 0.75rem;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 0.75rem,
+      #000 calc(100% - 0.75rem),
+      transparent 100%
+    );
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 0.75rem,
+      #000 calc(100% - 0.75rem),
+      transparent 100%
+    );
+  }
+
+  .arrumar__controles::-webkit-scrollbar {
+    display: none;
+  }
+
+  .arrumar__temas {
+    flex: none;
+  }
+
+  .arrumar__swatch {
+    width: 2.5rem;
+    height: 2.5rem;
   }
 
   .arrumar__cor {
-    width: 2.75rem;
-    height: 2.75rem;
+    width: 2.5rem;
+    height: 2.5rem;
+    flex: none;
+  }
+
+  .arrumar__pronto,
+  .guardado {
     flex: none;
   }
 
@@ -426,7 +596,46 @@
 }
 
 .canto-bloco--arrastando {
-  opacity: 0.5;
+  opacity: 0.55;
+  transform: scale(0.99);
+  border-style: solid;
+  border-color: var(--acento);
+}
+
+.canto-bloco--arrastando .canto-bloco__alca {
+  cursor: grabbing;
+}
+
+/* alvo do drop: destaque calmo e uma barra fina no lado onde o bloco
+   arrastado vai cair, casando com a posição do ponteiro */
+
+.canto-blocos--arrumando .canto-bloco--alvo {
+  border-style: solid;
+  border-color: var(--acento);
+  background: color-mix(in srgb, var(--acento) 6%, transparent);
+}
+
+.canto-bloco--alvo::before,
+.canto-bloco--alvo::after {
+  content: "";
+  position: absolute;
+  left: var(--espaco-2);
+  right: var(--espaco-2);
+  height: 3px;
+  border-radius: var(--raio-pill);
+  background: var(--acento);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.canto-bloco--alvo-antes::before {
+  top: var(--espaco-1);
+  opacity: 1;
+}
+
+.canto-bloco--alvo-depois::after {
+  bottom: var(--espaco-1);
+  opacity: 1;
 }
 
 /* no modo arrumar o bloco oculto continua visivel para o dono, esmaecido */
@@ -453,7 +662,9 @@
   padding-inline: var(--espaco-2);
   margin-inline: calc(-1 * var(--espaco-2));
   border-radius: var(--raio);
-  transition: background var(--transicao);
+  transition:
+    background var(--transicao),
+    transform var(--dur-toque) var(--curva-saida);
 }
 
 .indice__item:hover {

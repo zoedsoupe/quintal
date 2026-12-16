@@ -2,7 +2,7 @@
 <html
   lang="pt-BR"
   data-theme={assigns[:tema]}
-  style={assigns[:cor] && "--acento: #{assigns[:cor]}"}
+  style={QuintalWeb.TemaPlug.estilo_acento(assigns[:cor])}
 >
   <head>
     <meta charset="utf-8" />
