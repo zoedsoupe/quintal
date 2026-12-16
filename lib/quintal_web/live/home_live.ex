@@ -150,21 +150,8 @@ defmodule QuintalWeb.HomeLive do
   def handle_info({:prosa_nova, prosa}, socket) do
     eu = socket.assigns.sessao.did
 
-    da_vizinhanca? = prosa.autor_did == eu or Follows.segue?(eu, prosa.autor_did)
-    repetida? = Enum.any?(socket.assigns.feed, &(&1.uri == prosa.uri))
-    pendente? = Enum.any?(socket.assigns.pendentes, &(&1.uri == prosa.uri))
-
-    # replay da firehose (reconnect, backfill de follow novo) entrega em
-    # lote: prepend cego inverte o lote no topo. prosa mais velha que a
-    # cabeça do feed não entra ao vivo, aparece na próxima carga
-    mais_nova? =
-      case socket.assigns.feed do
-        [head | _] -> DateTime.compare(prosa.created_at, head.created_at) != :lt
-        [] -> true
-      end
-
     cond do
-      not da_vizinhanca? or repetida? or pendente? or not mais_nova? ->
+      not entra_ao_vivo?(prosa, socket.assigns) ->
         {:noreply, socket}
 
       # quem rolou o feed não tem o texto empurrado: a prosa nova
@@ -176,6 +163,28 @@ defmodule QuintalWeb.HomeLive do
         {:noreply, socket |> update(:feed, &[prosa | &1]) |> enriquecer([prosa])}
     end
   end
+
+  defp entra_ao_vivo?(prosa, assigns) do
+    da_vizinhanca?(prosa, assigns.sessao.did) and
+      not prosa_conhecida?(prosa, assigns) and
+      mais_nova_que_topo?(prosa, assigns.feed)
+  end
+
+  defp da_vizinhanca?(prosa, eu) do
+    prosa.autor_did == eu or Follows.segue?(eu, prosa.autor_did)
+  end
+
+  defp prosa_conhecida?(prosa, assigns) do
+    Enum.any?(assigns.feed, &(&1.uri == prosa.uri)) or
+      Enum.any?(assigns.pendentes, &(&1.uri == prosa.uri))
+  end
+
+  # replay da firehose (reconnect, backfill de follow novo) entrega em
+  # lote: prepend cego inverte o lote no topo. prosa mais velha que a
+  # cabeça do feed não entra ao vivo, aparece na próxima carga
+  defp mais_nova_que_topo?(_prosa, []), do: true
+
+  defp mais_nova_que_topo?(prosa, [head | _]), do: DateTime.compare(prosa.created_at, head.created_at) != :lt
 
   # Só há próxima página se a atual veio cheia.
   defp proxima_pagina(pagina) do
