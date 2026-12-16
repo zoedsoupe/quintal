@@ -68,6 +68,8 @@
   --sombra-suave: 0 0.25rem 1rem color-mix(in srgb, var(--tinta) 10%, transparent);
   --sombra-flutuante: 0 0.5rem 2rem color-mix(in srgb, var(--tinta) 14%, transparent);
   --brilho-borda: inset 0 1px 0 rgb(255 255 255 / 0.5);
+  /* backdrop de modal: escurece o quintal sem apagar o que ha atras */
+  --scrim: rgb(20 16 28 / 0.48);
 
   /* movimento gentil: expandir, aparecer e sumir sem chamar atencao */
   --transicao: 160ms ease-out;
@@ -103,10 +105,16 @@
     --sombra-suave: 0 0.25rem 1rem rgb(0 0 0 / 0.32), inset 0 1px 0 rgb(255 255 255 / 0.06);
     --sombra-flutuante: 0 0.75rem 2.25rem rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.08);
     --brilho-borda: inset 0 1px 0 rgb(255 255 255 / 0.06);
+    --scrim: rgb(8 6 12 / 0.64);
   }
 }
 
+[data-theme="papel"] {
+  color-scheme: light;
+}
+
 [data-theme="madrugada"] {
+  color-scheme: dark;
   --fundo: #14101c;
   --tinta: #ece6f2;
   --acento: #b9a7e0;
@@ -115,6 +123,7 @@
   --sussurro: #5a4f6b;
   --meta: #a89cc4;
   --erro: #f0a8cc;
+  --tipo-ensaio: #a88af0;
   --fundo-card: #1d1828;
   --borda-card: #332b45;
   --tipo-lero: #4aa87c;
@@ -125,9 +134,11 @@
   --sombra-suave: 0 0.25rem 1rem rgb(0 0 0 / 0.32), inset 0 1px 0 rgb(255 255 255 / 0.06);
   --sombra-flutuante: 0 0.75rem 2.25rem rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.08);
   --brilho-borda: inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --scrim: rgb(6 4 12 / 0.68);
 }
 
 [data-theme="gloss"] {
+  color-scheme: light;
   --fundo: #fff5fa;
   --tinta: #3d2b3a;
   --acento: #dc006b;
@@ -136,14 +147,15 @@
   --sussurro: #e5c4d8;
   --meta: #865274;
   --erro: #c73a76;
-  --fundo-card: #fffafd;
-  --borda-card: #f0d8e6;
+  --fundo-card: #ffffff;
+  --borda-card: #edd0e1;
   --hover-mistura: black;
   --acento-hover: color-mix(in srgb, var(--acento) 90%, black);
   --acento-2-hover: color-mix(in srgb, var(--acento-2) 90%, black);
   --sombra-suave: 0 0.25rem 1rem color-mix(in srgb, var(--tinta) 10%, transparent);
   --sombra-flutuante: 0 0.5rem 2rem color-mix(in srgb, var(--tinta) 14%, transparent);
   --brilho-borda: inset 0 1px 0 rgb(255 255 255 / 0.5);
+  --scrim: rgb(32 16 28 / 0.44);
 }
 
 @font-face {
