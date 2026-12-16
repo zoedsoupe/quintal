@@ -12,8 +12,9 @@ defmodule QuintalWeb.VisitasLive do
 
   use QuintalWeb, :live_view
 
-  import QuintalWeb.Formatacao, only: [prosa_path: 2]
+  import QuintalWeb.Formatacao, only: [avatar_url: 2, tempo_relativo: 1, prosa_path: 2]
 
+  alias Quintal.Cantos
   alias Quintal.Depoimentos
   alias Quintal.Visitas
 
@@ -29,14 +30,17 @@ defmodule QuintalWeb.VisitasLive do
         did = sessao.did
         resumo = Visitas.resumo(did)
         eventos = Visitas.eventos_desde_ultima(did)
+        # o corte de "já vistas" é o mesmo de eventos_desde_ultima/1:
+        # carregamos antes de marcar_lido/1 subir a marca.
+        anteriores = Visitas.eventos_anteriores(did)
         pendentes = Depoimentos.pendentes(did)
         if connected?(socket), do: Visitas.marcar_lido(did)
-        uris_pendentes = MapSet.new(pendentes, & &1.uri)
+        uris_pendentes = pendentes |> Enum.map(& &1.uri) |> MapSet.new()
 
-        eventos =
-          Enum.reject(eventos, fn evento ->
-            to_string(evento.tipo) == "depoimento" and MapSet.member?(uris_pendentes, evento.ref_uri)
-          end)
+        eventos = filtrar_pendentes(eventos, uris_pendentes)
+        anteriores = filtrar_pendentes(anteriores, uris_pendentes)
+
+        dids = Enum.uniq(Enum.map(eventos ++ anteriores ++ pendentes, & &1.autor_did))
 
         {:ok,
          assign(socket,
@@ -44,7 +48,10 @@ defmodule QuintalWeb.VisitasLive do
            novidade: false,
            resumo: resumo,
            dias: agrupar_por_dia(eventos),
+           dias_anteriores: agrupar_por_dia(anteriores),
            pendentes: pendentes,
+           avatars: Cantos.avatars(dids),
+           nomes: Cantos.nomes(dids),
            vazia: zerado?(resumo) && pendentes == []
          )}
     end
@@ -86,6 +93,12 @@ defmodule QuintalWeb.VisitasLive do
   defp zerado?(resumo) do
     resumo.recado == 0 && resumo.resposta == 0 && resumo.novo_leitor == 0 &&
       resumo.depoimento == 0 && resumo.leitura == 0 && resumo.mencao == 0
+  end
+
+  defp filtrar_pendentes(eventos, uris_pendentes) do
+    Enum.reject(eventos, fn evento ->
+      to_string(evento.tipo) == "depoimento" and MapSet.member?(uris_pendentes, evento.ref_uri)
+    end)
   end
 
   # agrupamento por dia, cabeçalhos em sussurro: "hoje", "ontem", "12 de agosto"
@@ -155,6 +168,76 @@ defmodule QuintalWeb.VisitasLive do
     end
   end
 
+  # o ícone discreto de cada tipo de visita
+  attr :tipo, :string, required: true
+
+  defp icone_evento(assigns) do
+    ~H"""
+    <%= case to_string(@tipo) do %>
+      <% "recado" -> %>
+        <Lucideicons.message_square aria-hidden="true" />
+      <% "resposta" -> %>
+        <Lucideicons.corner_down_right aria-hidden="true" />
+      <% "mencao" -> %>
+        <Lucideicons.at_sign aria-hidden="true" />
+      <% "leitura" -> %>
+        <Lucideicons.book_open aria-hidden="true" />
+      <% "novo_leitor" -> %>
+        <Lucideicons.sprout aria-hidden="true" />
+      <% "depoimento" -> %>
+        <Lucideicons.heart_handshake aria-hidden="true" />
+      <% _outro -> %>
+        <Lucideicons.footprints aria-hidden="true" />
+    <% end %>
+    """
+  end
+
+  # cada visita é uma linha app-native: avatar pequeno, ícone do tipo,
+  # nome + frase e o tempo em sussurro à direita.
+  attr :dia, :string, required: true
+  attr :eventos, :list, required: true
+  attr :avatars, :map, required: true
+  attr :nomes, :map, required: true
+  attr :handle, :string, required: true
+
+  defp grupo_visitas(assigns) do
+    ~H"""
+    <section class="visitas__grupo">
+      <h2 class="visitas__dia">{@dia}</h2>
+      <ul class="visitas__lista">
+        <li :for={evento <- @eventos} class="visitas__linha">
+          <.link
+            navigate={~p"/canto/#{evento.autor.handle}"}
+            class="visitas__quem"
+            aria-label={"canto de #{Map.get(@nomes, evento.autor_did) || evento.autor.handle}"}
+          >
+            <.avatar
+              src={avatar_url(evento.autor, Map.get(@avatars, evento.autor_did))}
+              initial={Map.get(@nomes, evento.autor_did) || evento.autor.handle}
+              class="visitas__avatar"
+            />
+          </.link>
+          <span class="visitas__icone"><.icone_evento tipo={evento.tipo} /></span>
+          <span class="visitas__texto">
+            <.link navigate={~p"/canto/#{evento.autor.handle}"} class="visitas__nome">
+              {Map.get(@nomes, evento.autor_did) || evento.autor.handle}
+            </.link>
+            {" "}
+            <% path = path_evento(evento, @handle) %>
+            <.link :if={path} navigate={path} class="visitas__evento">
+              {frase_evento(evento.tipo)}
+            </.link>
+            <span :if={!path}>{frase_evento(evento.tipo)}</span>
+          </span>
+          <time class="visitas__quando" datetime={DateTime.to_iso8601(evento.created_at)}>
+            {tempo_relativo(evento.created_at)}
+          </time>
+        </li>
+      </ul>
+    </section>
+    """
+  end
+
   @impl true
   def render(assigns) do
     ~H"""
@@ -174,11 +257,29 @@ defmodule QuintalWeb.VisitasLive do
           <p :if={linha_resumo(@resumo) != ""} class="visitas__resumo">{linha_resumo(@resumo)}</p>
 
           <section :if={@pendentes != []} class="visitas__pendentes">
-            <div :for={depoimento <- @pendentes} class="visita-pendente">
-              <p class="visita-pendente__titulo">
-                <.link navigate={~p"/canto/#{depoimento.autor.handle}"}>{depoimento.autor.handle}</.link>
-                te deixou um depoimento, quer pendurar na parede?
-              </p>
+            <div
+              :for={depoimento <- @pendentes}
+              id={"pendente-#{:erlang.phash2(depoimento.uri)}"}
+              class="visita-pendente"
+            >
+              <header class="visita-pendente__cabecalho">
+                <.avatar
+                  src={avatar_url(depoimento.autor, Map.get(@avatars, depoimento.autor_did))}
+                  initial={Map.get(@nomes, depoimento.autor_did) || depoimento.autor.handle}
+                />
+                <div class="visita-pendente__quem">
+                  <.link navigate={~p"/canto/#{depoimento.autor.handle}"} class="visita-pendente__nome">
+                    {Map.get(@nomes, depoimento.autor_did) || depoimento.autor.handle}
+                  </.link>
+                  <time
+                    class="visita-pendente__quando"
+                    datetime={DateTime.to_iso8601(depoimento.created_at)}
+                  >
+                    {tempo_relativo(depoimento.created_at)}
+                  </time>
+                </div>
+              </header>
+              <p class="visita-pendente__titulo">te deixou um depoimento, quer pendurar na parede?</p>
               <blockquote class="visita-pendente__texto">{depoimento.texto}</blockquote>
               <div class="visita-pendente__acoes">
                 <.botao variante={:fantasma} phx-click="aceitar" phx-value-uri={depoimento.uri}>
@@ -191,20 +292,31 @@ defmodule QuintalWeb.VisitasLive do
             </div>
           </section>
 
-          <section :for={{dia, eventos} <- @dias} class="visitas__grupo">
-            <h2 class="visitas__dia">{dia}</h2>
-            <ul class="visitas__lista">
-              <li :for={evento <- eventos}>
-                <.link navigate={~p"/canto/#{evento.autor.handle}"}>{evento.autor.handle}</.link>
-                <% path = path_evento(evento, @sessao.handle) %>
-                <.link :if={path} navigate={path} class="visitas__evento">
-                  {frase_evento(evento.tipo)}
-                </.link>
-                <span :if={!path}>{frase_evento(evento.tipo)}</span>
-              </li>
-            </ul>
-          </section>
+          <.grupo_visitas
+            :for={{dia, eventos} <- @dias}
+            dia={dia}
+            eventos={eventos}
+            avatars={@avatars}
+            nomes={@nomes}
+            handle={@sessao.handle}
+          />
         </div>
+
+        <section
+          :if={@dias_anteriores != []}
+          class="visitas__ja-vistas"
+          aria-labelledby="visitas-ja-vistas"
+        >
+          <h2 id="visitas-ja-vistas" class="visitas__secao-titulo">já vistas</h2>
+          <.grupo_visitas
+            :for={{dia, eventos} <- @dias_anteriores}
+            dia={dia}
+            eventos={eventos}
+            avatars={@avatars}
+            nomes={@nomes}
+            handle={@sessao.handle}
+          />
+        </section>
       </div>
     </Layouts.app>
     """

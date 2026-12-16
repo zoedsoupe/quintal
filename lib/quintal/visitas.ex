@@ -96,6 +96,27 @@ defmodule Quintal.Visitas do
     )
   end
 
+  @doc """
+  Os eventos anteriores ao corte da última passada, para a seção calma
+  "já vistas": do mais novo para o mais antigo, no máximo 30.
+
+  O corte é o mesmo `desde(did)` de `eventos_desde_ultima/1`, inclusive,
+  para as duas listas se completarem sem sobreposição nem buraco. A
+  janela padrão olha os últimos 7 dias.
+  """
+  @spec eventos_anteriores(did :: String.t(), dias :: pos_integer()) :: [VisitaEvento.t()]
+  def eventos_anteriores(did, dias \\ 7) do
+    limite = DateTime.shift(DateTime.utc_now(), day: -dias)
+
+    Repo.all(
+      from e in VisitaEvento,
+        where: e.dono_did == ^did and e.created_at <= ^desde(did) and e.created_at >= ^limite,
+        order_by: [desc: e.created_at],
+        limit: 30,
+        preload: [:autor]
+    )
+  end
+
   @doc "Marca a página visitas como lida agora: o resumo zera."
   @spec marcar_lido(did :: String.t()) :: :ok | {:error, Ecto.Changeset.t()}
   def marcar_lido(did) do

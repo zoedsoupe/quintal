@@ -43,7 +43,19 @@
   gap: var(--espaco-3);
   max-width: var(--medida-leitura);
   margin: var(--espaco-5) auto;
+  padding: var(--espaco-4);
   text-align: left;
+  background: var(--fundo);
+  color: var(--tinta);
+  border: 1px solid color-mix(in srgb, var(--acento) 28%, var(--borda-card));
+  border-radius: var(--raio-card);
+  box-shadow: var(--sombra-elevada, var(--sombra-flutuante));
+}
+
+@media (min-width: 48rem) {
+  .passeio__canto {
+    padding: var(--espaco-5);
+  }
 }
 
 .passeio__cabecalho {
@@ -77,12 +89,97 @@
   gap: var(--espaco-3);
 }
 
+.passeio__links a {
+  color: var(--acento);
+  text-decoration-color: color-mix(in srgb, var(--acento) 45%, transparent);
+  text-underline-offset: 0.18em;
+  transition: color var(--dur-ui) var(--curva-saida);
+}
+
+.passeio__links a:hover {
+  color: var(--acento-hover);
+}
+
+/* a última prosa do canto: um recorte editorial calmo dentro do
+   cartão, sem virar feed. o texto guarda as maiúsculas da pessoa */
+.passeio__prosa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  padding: var(--espaco-3);
+  background: var(--fundo-card);
+  border: 1px solid var(--borda-card);
+  border-radius: var(--raio);
+}
+
+.passeio__prosa-meta {
+  display: flex;
+  align-items: baseline;
+  gap: var(--espaco-1);
+  margin: 0;
+  font-family: var(--fonte-chrome);
+  font-size: 0.75rem;
+  text-transform: lowercase;
+  font-variant-numeric: tabular-nums;
+  color: var(--meta);
+}
+
+.passeio__prosa-texto {
+  font-family: var(--fonte-leitura);
+  line-height: 1.6;
+  text-transform: none;
+  text-decoration: none;
+  color: var(--tinta);
+}
+
+.passeio__prosa-texto:hover {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--acento) 45%, transparent);
+  text-underline-offset: 0.18em;
+}
+
 .passeio__caminhos {
   display: flex;
   gap: var(--espaco-3);
   align-items: center;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-start;
+}
+
+.passeio__caminhos .botao {
+  min-height: 2.75rem;
+}
+
+@media (max-width: 30rem) {
+  .passeio__caminhos {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .passeio__caminhos .botao {
+    width: 100%;
+  }
+}
+
+/* entrada gentil: cada canto sorteado é um nó novo, então o cartão
+   reaparece com um respiro em vez de trocar seco */
+@media (prefers-reduced-motion: no-preference) {
+  .passeio__canto {
+    animation: passeio-entra var(--dur-tela, 260ms)
+      var(--curva-saida, cubic-bezier(0.22, 1, 0.36, 1)) both;
+  }
+}
+
+@keyframes passeio-entra {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.99);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* convite: tela de portaria, uma acao (briefing 5.7) */

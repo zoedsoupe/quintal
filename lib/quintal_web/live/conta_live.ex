@@ -89,11 +89,19 @@ defmodule QuintalWeb.ContaLive do
               <code>{convite.codigo}</code>
               <button
                 type="button"
-                class="conta__link"
+                class="conta__link conta__copiar"
                 phx-click={JS.dispatch("quintal:copiar", detail: %{texto: convite.codigo})}
                 aria-label={"copiar código #{convite.codigo}"}
               >
-                copiar
+                <Lucideicons.copy
+                  class="conta__copiar-icone conta__copiar-icone--copiar"
+                  aria-hidden="true"
+                />
+                <Lucideicons.check
+                  class="conta__copiar-icone conta__copiar-icone--ok"
+                  aria-hidden="true"
+                />
+                <span class="conta__copiar-texto">copiar</span>
               </button>
             </div>
 
@@ -106,6 +114,7 @@ defmodule QuintalWeb.ContaLive do
               gerar um convite
             </button>
           </div>
+          <span class="sr-only" aria-live="polite" data-copiar-anuncio></span>
         </section>
 
         <section class="conta__secao" aria-labelledby="conta-conexao">
@@ -125,8 +134,14 @@ defmodule QuintalWeb.ContaLive do
         <section class="conta__secao" aria-labelledby="conta-sobre">
           <h2 id="conta-sobre" class="conta__titulo">sobre o quintal</h2>
           <div class="conta__card conta__card--lista">
-            <.link navigate={~p"/faq"} class="conta__item">que lugar é esse?</.link>
-            <.link navigate={~p"/conduta"} class="conta__item">regrinhas de convivência</.link>
+            <.link navigate={~p"/faq"} class="conta__item">
+              que lugar é esse?
+              <Lucideicons.chevron_right class="conta__chevron" aria-hidden="true" />
+            </.link>
+            <.link navigate={~p"/conduta"} class="conta__item">
+              regrinhas de convivência
+              <Lucideicons.chevron_right class="conta__chevron" aria-hidden="true" />
+            </.link>
             <a
               href="https://github.com/zoedsoupe/quintal"
               target="_blank"
@@ -134,15 +149,26 @@ defmodule QuintalWeb.ContaLive do
               class="conta__item"
             >
               código-fonte
+              <Lucideicons.external_link class="conta__chevron" aria-hidden="true" />
             </a>
-            <a href="/conta/exportar" class="conta__item">exportar meus dados</a>
+            <a href="/conta/exportar" class="conta__item">
+              exportar meus dados
+              <Lucideicons.chevron_right class="conta__chevron" aria-hidden="true" />
+            </a>
             <p class="conta__versao">quintal v{@versao}</p>
           </div>
         </section>
 
         <section class="conta__secao">
           <div class="conta__card conta__card--lista">
-            <.link href="/oauth/logout" method="post" class="conta__item conta__item--sair">sair</.link>
+            <.link
+              href="/oauth/logout"
+              method="post"
+              class="conta__item conta__item--sair"
+              data-confirm="sair do quintal?"
+            >
+              sair
+            </.link>
           </div>
         </section>
       </div>

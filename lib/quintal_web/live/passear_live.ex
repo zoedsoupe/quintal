@@ -8,11 +8,14 @@ defmodule QuintalWeb.PassearLive do
 
   use QuintalWeb, :live_view
 
-  import QuintalWeb.Formatacao, only: [avatar_url: 2]
+  import QuintalWeb.Formatacao,
+    only: [avatar_url: 2, trecho: 1, tempo_relativo: 1, prosa_path: 2]
 
   alias Quintal.Cantos
   alias Quintal.Passear
+  alias Quintal.Prosas
   alias Quintal.Visitas
+  alias QuintalWeb.Markdown
 
   @impl true
   def mount(_params, _session, socket) do
@@ -26,6 +29,7 @@ defmodule QuintalWeb.PassearLive do
        descoberta: nil,
        canto: nil,
        nome: nil,
+       ultima_prosa: nil,
        vistas: [],
        esgotado: false,
        sem_cantos: false
@@ -58,20 +62,36 @@ defmodule QuintalWeb.PassearLive do
   defp sortear(socket, viewer_did, vistas) do
     case Passear.canto_aleatorio(viewer_did, vistas) do
       nil when vistas != [] ->
-        {:noreply, assign(socket, descoberta: nil, canto: nil, esgotado: true, sem_cantos: false)}
+        {:noreply,
+         assign(socket,
+           descoberta: nil,
+           canto: nil,
+           ultima_prosa: nil,
+           esgotado: true,
+           sem_cantos: false
+         )}
 
       nil ->
-        {:noreply, assign(socket, descoberta: nil, canto: nil, esgotado: false, sem_cantos: true)}
+        {:noreply,
+         assign(socket,
+           descoberta: nil,
+           canto: nil,
+           ultima_prosa: nil,
+           esgotado: false,
+           sem_cantos: true
+         )}
 
       descoberta ->
         canto = Cantos.get(descoberta.did) || %Quintal.Canto{}
         nome = [descoberta.did] |> Cantos.nomes() |> Map.get(descoberta.did)
+        ultima_prosa = Prosas.list_por_autor(descoberta.did, limit: 1) |> List.first()
 
         {:noreply,
          assign(socket,
            descoberta: descoberta,
            canto: canto,
            nome: nome,
+           ultima_prosa: ultima_prosa,
            vistas: [descoberta.did | vistas],
            esgotado: false,
            sem_cantos: false
@@ -124,7 +144,13 @@ defmodule QuintalWeb.PassearLive do
         <.botao variante={:fantasma} phx-click="recomecar">recomeçar o passeio</.botao>
       </.vazio>
 
-      <article :if={@descoberta} class="passeio passeio__canto">
+      <article
+        :if={@descoberta}
+        id={"passeio-#{@descoberta.did}"}
+        class="passeio passeio__canto"
+        data-theme={if @canto.tema && @canto.tema != "papel", do: @canto.tema}
+        style={QuintalWeb.TemaPlug.estilo_acento(@canto.cor)}
+      >
         <header class="passeio__cabecalho">
           <.avatar
             src={avatar_url(@descoberta, @canto.avatar)}
@@ -148,6 +174,29 @@ defmodule QuintalWeb.PassearLive do
             {link.titulo}
           </a>
         </nav>
+
+        <div :if={@ultima_prosa} class="passeio__prosa">
+          <p class="passeio__prosa-meta">
+            última prosa
+            <time
+              :if={@ultima_prosa.created_at}
+              datetime={DateTime.to_iso8601(@ultima_prosa.created_at)}
+            >
+              · {tempo_relativo(@ultima_prosa.created_at)}
+            </time>
+          </p>
+          <.link
+            navigate={prosa_path(@ultima_prosa.uri, @descoberta.handle)}
+            class="passeio__prosa-texto"
+          >
+            <%= if @ultima_prosa.texto in [nil, ""] do %>
+              prosa em áudio
+            <% else %>
+              <% {texto, _cortou?} = trecho(@ultima_prosa.texto) %>
+              {Markdown.render_inline(texto)}
+            <% end %>
+          </.link>
+        </div>
 
         <div class="passeio__caminhos">
           <.link navigate={~p"/canto/#{@descoberta.handle}"} class="botao botao--primario">

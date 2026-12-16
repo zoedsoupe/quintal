@@ -1,8 +1,9 @@
 /* conta: convites, conexao, sobre e saida. coluna unica quieta de
    secoes agrupadas, cada uma um cartao de borda suave com cantos
    generosos e respiro entre elas. identidade tipografica, sem avatar.
-   texto secundario em sussurro, divisores de um fio, sem badges nem
-   icones. ate o sair e uma linha de lista quieta em vinho fechado. */
+   texto secundario em sussurro, divisores de um fio, sem badges; so
+   chevrons discretos nas linhas com link. ate o sair e uma linha de
+   lista quieta em vinho fechado. */
 
 .conta {
   max-width: 40rem;
@@ -97,6 +98,46 @@
   text-underline-offset: 0.15em;
 }
 
+/* copiar: icone e texto alternam para o check quando o codigo vai
+   para a area de transferencia, sem tirar o foco do lugar */
+.conta__copiar {
+  position: relative;
+  padding-left: calc(var(--espaco-1) + 1.25rem);
+}
+
+.conta__copiar:hover {
+  color: var(--tinta);
+  text-decoration: none;
+}
+
+.conta__copiar-icone {
+  position: absolute;
+  left: var(--espaco-1);
+  top: 50%;
+  width: 1rem;
+  height: 1rem;
+  transform: translateY(-50%);
+  transition: opacity var(--transicao);
+}
+
+.conta__copiar-icone--ok {
+  opacity: 0;
+}
+
+.conta__link--copiado,
+.conta__link--copiado:hover {
+  color: var(--sucesso, var(--acento));
+  text-decoration: none;
+}
+
+.conta__link--copiado .conta__copiar-icone--copiar {
+  opacity: 0;
+}
+
+.conta__link--copiado .conta__copiar-icone--ok {
+  opacity: 1;
+}
+
 /* codigos de convite: chip de um fio, copia em texto quieto */
 .conta__linha--codigo code {
   font-size: 0.875rem;
@@ -116,22 +157,46 @@
 .conta__item {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-3);
   min-height: 2.75rem;
   padding-inline: var(--espaco-2);
   color: var(--tinta);
   text-decoration: none;
   border-bottom: 1px solid var(--borda-card);
+  border-radius: var(--raio);
+  transition:
+    background var(--transicao),
+    color var(--transicao);
 }
 
 .conta__item:hover {
   color: var(--tinta);
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.15em;
+  background: color-mix(in srgb, var(--acento) 6%, transparent);
+  text-decoration: none;
+}
+
+.conta__item:active {
+  background: color-mix(in srgb, var(--acento) 10%, transparent);
 }
 
 .conta__item:last-of-type {
   border-bottom: none;
+}
+
+.conta__chevron {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  color: var(--meta);
+  transition:
+    transform var(--transicao),
+    color var(--transicao);
+}
+
+.conta__item:hover .conta__chevron {
+  transform: translateX(2px);
+  color: var(--acento);
 }
 
 /* sair: mesma linha de lista, quieta mas encontravel, em vinho fechado */
@@ -148,4 +213,16 @@
   font-size: 0.75rem;
   color: var(--meta);
   padding: var(--espaco-2) var(--espaco-2) 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .conta__item,
+  .conta__copiar-icone,
+  .conta__chevron {
+    transition: none;
+  }
+
+  .conta__item:hover .conta__chevron {
+    transform: none;
+  }
 }

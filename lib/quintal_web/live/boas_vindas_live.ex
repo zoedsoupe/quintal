@@ -34,16 +34,23 @@ defmodule QuintalWeb.BoasVindasLive do
        page_title: "boas vindas",
        novidade: novidade,
        passo: :canto,
-       tema: (canto && canto.tema) || "papel"
+       tema: (canto && canto.tema) || "papel",
+       nome: (canto && canto.nome) || "",
+       bio: (canto && canto.bio) || ""
      )}
   end
 
   @impl true
   def handle_event("guardar_canto", params, socket) do
+    nome = Map.get(params, "nome", socket.assigns.nome)
+    bio = Map.get(params, "bio", socket.assigns.bio)
+
     attrs =
-      %{nome: params["nome"], bio: params["bio"]}
+      %{nome: nome, bio: bio}
       |> Enum.reject(fn {_chave, valor} -> String.trim(valor || "") == "" end)
       |> Map.new()
+
+    socket = assign(socket, nome: nome, bio: bio)
 
     case Cantos.arrumar(socket.assigns.sessao, attrs) do
       {:ok, _canto} ->
@@ -52,6 +59,14 @@ defmodule QuintalWeb.BoasVindasLive do
       {:error, _reason} ->
         {:noreply, put_flash(socket, :error, "não consegui guardar isso. tenta de novo ou segue e a gente arruma depois")}
     end
+  end
+
+  def handle_event("voltar", _params, socket) do
+    {:noreply, assign(socket, passo: :canto)}
+  end
+
+  def handle_event("pular", _params, socket) do
+    {:noreply, assign(socket, passo: :tema)}
   end
 
   def handle_event("tema", %{"tema" => tema}, socket) do
@@ -78,6 +93,7 @@ defmodule QuintalWeb.BoasVindasLive do
     ~H"""
     <Layouts.app flash={@flash} sessao={@sessao} novidade={@novidade}>
       <div :if={@passo == :canto} class="boas-vindas-onboarding">
+        <p class="boas-vindas-onboarding__passo" aria-label="etapa 1 de 2">1 de 2</p>
         <h1>seu canto</h1>
         <p class="boas-vindas-onboarding__linha">
           um nome pra sua casa e uma linha sobre você, pra quem passar saber quem mora aqui.
@@ -95,6 +111,7 @@ defmodule QuintalWeb.BoasVindasLive do
             name="nome"
             label="nome do canto"
             placeholder="quintal da zoey"
+            value={@nome}
             maxlength="60"
             autofocus
           />
@@ -103,18 +120,20 @@ defmodule QuintalWeb.BoasVindasLive do
             area
             label="bio de uma linha"
             placeholder="escrevo sobre plantas, código e domingos"
+            value={@bio}
             rows="2"
             maxlength="500"
           />
           <.md_ferramentas />
           <div class="boas-vindas-onboarding__acoes">
             <.botao type="submit">guardar e continuar</.botao>
-            <.botao variante={:sutil} type="button" phx-click="guardar_canto">pular</.botao>
+            <.botao variante={:sutil} type="button" phx-click="pular">pular</.botao>
           </div>
         </form>
       </div>
 
       <div :if={@passo == :tema} class="boas-vindas-onboarding">
+        <p class="boas-vindas-onboarding__passo" aria-label="etapa 2 de 2">2 de 2</p>
         <h1>a cara do seu canto</h1>
         <p class="boas-vindas-onboarding__linha">
           três jeitos de arrumar a casa. dá pra trocar quando quiser.
@@ -140,7 +159,10 @@ defmodule QuintalWeb.BoasVindasLive do
           </button>
         </div>
 
-        <.botao phx-click="entrar">entrar no quintal</.botao>
+        <div class="boas-vindas-onboarding__acoes boas-vindas-onboarding__acoes--tema">
+          <.botao phx-click="entrar">entrar no quintal</.botao>
+          <.botao variante={:sutil} type="button" phx-click="voltar">voltar</.botao>
+        </div>
       </div>
     </Layouts.app>
     """

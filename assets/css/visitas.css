@@ -29,7 +29,61 @@
 }
 
 .visitas__lista li {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  min-height: 2.75rem;
   padding-block: var(--espaco-2);
+  padding-inline: var(--espaco-1);
+  border-radius: var(--raio);
+  transition: background var(--dur-ui) var(--curva-saida);
+}
+
+@media (hover: hover) {
+  .visitas__lista li:hover {
+    background: color-mix(in srgb, var(--acento) 5%, transparent);
+  }
+}
+
+.visitas__quem {
+  display: inline-flex;
+  flex: none;
+  border-radius: 50%;
+}
+
+.visitas__avatar {
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+}
+
+.visitas__icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--meta);
+}
+
+.visitas__icone svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.visitas__texto {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.visitas__nome {
+  color: var(--tinta);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.visitas__nome:hover {
+  color: var(--acento);
 }
 
 /* o evento com destino (resposta, leitura) é link na cor do texto:
@@ -42,6 +96,14 @@
 
 .visitas__evento:hover {
   color: var(--acento);
+}
+
+.visitas__quando {
+  flex: none;
+  font-size: 0.8125rem;
+  color: var(--meta);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* depoimento pendente: o texto como citacao quieta e duas acoes
@@ -57,8 +119,65 @@
 .visita-pendente {
   max-width: var(--medida-leitura);
   padding: var(--espaco-3);
-  border: 1px solid var(--sussurro);
-  border-radius: var(--raio);
+  background: var(--fundo-card);
+  border: 1px solid var(--borda-card);
+  border-radius: var(--raio-card);
+  transition:
+    background var(--dur-ui) var(--curva-saida),
+    border-color var(--dur-ui) var(--curva-saida);
+  animation: visita-pendente-entra var(--dur-tela) var(--curva-saida);
+}
+
+.visita-pendente:hover {
+  border-color: color-mix(in srgb, var(--acento) 28%, var(--borda-card));
+}
+
+@keyframes visita-pendente-entra {
+  from {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.visita-pendente__cabecalho {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+
+.visita-pendente__quem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--espaco-2);
+  min-width: 0;
+}
+
+.visita-pendente__nome {
+  color: var(--tinta);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.visita-pendente__nome:hover {
+  color: var(--acento);
+}
+
+.visita-pendente__quando {
+  font-size: 0.8125rem;
+  color: var(--meta);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.visita-pendente__titulo {
+  margin-top: var(--espaco-2);
+  color: var(--meta);
 }
 
 .visita-pendente__texto {
@@ -75,6 +194,54 @@
 
 .visita-pendente__acoes {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--espaco-2);
   margin-top: var(--espaco-2);
+}
+
+/* já vistas: o que passou antes desta visita descansa abaixo, com uma
+   divisória de fio e um tom recolhido, sem virar inbox urgente */
+
+.visitas__ja-vistas {
+  margin-top: var(--espaco-5);
+  padding-top: var(--espaco-4);
+  border-top: 1px solid var(--borda-card);
+  color: var(--meta);
+}
+
+.visitas__secao-titulo {
+  font-family: var(--fonte-chrome);
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--meta);
+}
+
+.visitas__ja-vistas .visitas__nome,
+.visitas__ja-vistas .visitas__evento {
+  color: var(--meta);
+}
+
+.visitas__ja-vistas .visitas__nome:hover,
+.visitas__ja-vistas .visitas__evento:hover {
+  color: var(--acento);
+}
+
+/* no mobile a linha ganha altura de toque confortável */
+
+@media (max-width: 40rem) {
+  .visitas__lista li {
+    padding-block: var(--espaco-3);
+  }
+
+  .visita-pendente__acoes .botao {
+    flex: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .visitas__lista li,
+  .visita-pendente {
+    animation: none;
+    transition: none;
+  }
 }

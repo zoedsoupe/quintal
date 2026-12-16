@@ -2,13 +2,13 @@
 <html lang="pt-BR">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="stylesheet" href="/assets/app.css" />
     <title>quintal · página não encontrada</title>
     <style>
       body {
         margin: 0;
-        min-height: 100vh;
+        min-height: 100dvh;
         display: grid;
         place-items: center;
         background: var(--fundo, #faf6f1);
@@ -22,15 +22,12 @@
         align-items: center;
         gap: 1rem;
         max-width: 32rem;
-        padding: 2rem;
+        padding: calc(2rem + env(safe-area-inset-top, 0px)) 1.5rem
+          calc(2rem + env(safe-area-inset-bottom, 0px));
       }
       img { width: 10rem; height: auto; }
       h1 { font-size: 1.25rem; }
       a { color: var(--acento, #7663ab); }
-      @media (prefers-color-scheme: dark) {
-        body { background: #1d1923; color: #e8e2ee; }
-        a { color: #a493cc; }
-      }
     </style>
   </head>
   <body>

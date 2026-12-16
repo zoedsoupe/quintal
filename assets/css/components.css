@@ -2603,6 +2603,17 @@ html.rolagem-descendo .nav-movel {
   color: var(--meta);
 }
 
+.boas-vindas-onboarding__passo {
+  margin: 0;
+  padding: 0.125rem var(--espaco-2);
+  border: 1px solid var(--sussurro);
+  border-radius: var(--raio-pill);
+  font-family: var(--fonte-chrome);
+  font-size: 0.8125rem;
+  color: var(--meta);
+  font-variant-numeric: tabular-nums;
+}
+
 .boas-vindas-onboarding__form {
   display: flex;
   flex-direction: column;
@@ -2616,6 +2627,10 @@ html.rolagem-descendo .nav-movel {
   display: flex;
   align-items: center;
   gap: var(--espaco-3);
+}
+
+.boas-vindas-onboarding__acoes--tema {
+  justify-content: center;
 }
 
 .tema-opcoes {

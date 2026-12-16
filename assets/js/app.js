@@ -795,18 +795,57 @@ window.addEventListener("phx:limpar-campo", (e) => {
 });
 
 // quintal:copiar: copia um código de convite para a área de transferência
-// e confirma quieto no próprio botão
-window.addEventListener("quintal:copiar", (e) => {
-  navigator.clipboard?.writeText(e.detail.texto);
+// e confirma quieto no próprio botão. o evento pode mirar o svg ou o
+// span dentro do botão, então o closest garante o alvo certo. o anúncio
+// vive numa região aria-live para quem usa leitor de tela.
+let copiarTimer = null;
+let copiarRestaurar = null;
 
-  const botao = e.target;
-  if (botao instanceof HTMLButtonElement) {
-    const antes = botao.textContent;
-    botao.textContent = "copiado";
-    setTimeout(() => {
-      botao.textContent = antes;
-    }, 1500);
+window.addEventListener("quintal:copiar", (e) => {
+  navigator.clipboard?.writeText(e.detail.texto)?.catch(() => {});
+
+  const botao = e.target.closest?.("button");
+  if (!botao) return;
+
+  // um segundo clique antes dos 1800ms devolve o botão anterior ao
+  // estado quieto antes de começar a confirmação nova
+  if (copiarTimer) {
+    window.clearTimeout(copiarTimer);
+    copiarTimer = null;
+    if (copiarRestaurar) {
+      copiarRestaurar();
+      copiarRestaurar = null;
+    }
   }
+
+  const texto = botao.querySelector(".conta__copiar-texto");
+  const atual = texto ? texto.textContent : botao.textContent;
+  const antes = atual === "copiado" ? "copiar" : atual;
+  const anuncio = document.querySelector("[data-copiar-anuncio]");
+
+  botao.classList.add("conta__link--copiado");
+  if (texto) {
+    texto.textContent = "copiado";
+  } else {
+    botao.textContent = "copiado";
+  }
+  if (anuncio) anuncio.textContent = "código copiado";
+
+  copiarRestaurar = () => {
+    botao.classList.remove("conta__link--copiado");
+    if (texto) {
+      texto.textContent = antes;
+    } else {
+      botao.textContent = antes;
+    }
+    if (anuncio) anuncio.textContent = "";
+  };
+
+  copiarTimer = window.setTimeout(() => {
+    copiarRestaurar();
+    copiarTimer = null;
+    copiarRestaurar = null;
+  }, 1800);
 });
 
 // menu da conta (details no chrome): fecha ao clicar fora ou ao seguir
