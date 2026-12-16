@@ -82,7 +82,14 @@ defmodule QuintalWeb.Layouts do
               <.link navigate={~p"/conta"} aria-current={@ativo == :conta && "page"}>
                 conta
               </.link>
-              <.link href={~p"/oauth/logout"} method="post">sair</.link>
+              <.link
+                href={~p"/oauth/logout"}
+                method="post"
+                class="menu-conta__sair"
+                data-confirm="sair do quintal?"
+              >
+                sair
+              </.link>
             </nav>
           </details>
         </div>

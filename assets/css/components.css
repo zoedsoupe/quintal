@@ -2010,8 +2010,8 @@
   justify-content: space-between;
   gap: var(--espaco-3);
   margin-inline: calc(-1 * var(--espaco-3));
-  padding: calc(var(--espaco-3) + env(safe-area-inset-top, 0px)) var(--espaco-3)
-    var(--espaco-3);
+  padding: calc(var(--espaco-2) + env(safe-area-inset-top, 0px)) var(--espaco-3)
+    var(--espaco-2);
   border-bottom: 1px solid var(--sussurro);
   background: color-mix(in srgb, var(--fundo) 84%, transparent);
   backdrop-filter: blur(12px);
@@ -2042,32 +2042,43 @@
 }
 
 .menu-conta__gatilho {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: var(--espaco-1);
   min-width: fit-content;
+  min-height: 2rem;
+  padding: 0.25rem 0.65rem;
+  margin-right: -0.65rem;
+  border-radius: var(--raio-pill);
   overflow: hidden;
   font-size: 0.875rem;
+  font-weight: 500;
   color: var(--meta);
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
   list-style: none;
   user-select: none;
+  transition:
+    color var(--dur-ui) var(--curva-saida),
+    background var(--dur-ui) var(--curva-saida);
 }
 
 .menu-conta__gatilho::-webkit-details-marker {
   display: none;
 }
 
-.menu-conta__gatilho:hover {
-  color: var(--acento);
+.menu-conta__gatilho:hover,
+.menu-conta[open] .menu-conta__gatilho {
+  color: var(--tinta);
+  background: color-mix(in srgb, var(--acento) 8%, transparent);
 }
 
 .menu-conta__gatilho svg {
   flex: none;
   width: 0.875rem;
   height: 0.875rem;
+  transition: transform var(--dur-ui) var(--curva-saida);
 }
 
 .menu-conta[open] .menu-conta__gatilho svg {
@@ -2121,6 +2132,27 @@
   font-weight: 600;
 }
 
+.menu-conta__lista .menu-conta__sair {
+  position: relative;
+  margin-top: var(--espaco-2);
+  color: var(--erro);
+}
+
+.menu-conta__lista .menu-conta__sair::before {
+  content: "";
+  position: absolute;
+  top: calc(-1 * var(--espaco-1));
+  left: var(--espaco-2);
+  right: var(--espaco-2);
+  height: 1px;
+  background: var(--borda-card);
+}
+
+.menu-conta__lista .menu-conta__sair:hover {
+  color: var(--erro);
+  background: color-mix(in srgb, var(--erro) 9%, transparent);
+}
+
 /* navegacao (briefing 3): quatro destinos e so. no desktop, links
    textuais na barra superior fina; no mobile, barra inferior fixa com
    icones e rotulos minusculos ao alcance do polegar. sem sidebar, sem
@@ -2128,32 +2160,46 @@
 
 .chrome__nav {
   display: none;
-  gap: var(--espaco-3);
+  align-items: center;
+  gap: var(--espaco-2);
   font-size: 0.875rem;
 }
 
 .chrome__nav a {
-  padding: 0.2rem 0.6rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0.25rem 0.65rem;
   border-radius: var(--raio-pill);
+  color: var(--meta);
+  font-weight: 500;
+  text-decoration: none;
   transition:
     color var(--dur-ui) var(--curva-saida),
     background var(--dur-ui) var(--curva-saida);
 }
 
 .chrome__nav a:hover {
+  color: var(--tinta);
   background: color-mix(in srgb, var(--acento) 8%, transparent);
+  text-decoration: none;
 }
 
 .chrome__nav a[aria-current="page"] {
   color: var(--acento);
-  font-weight: 600;
-  background: color-mix(in srgb, var(--acento) 10%, transparent);
+  background: color-mix(in srgb, var(--acento) 12%, transparent);
+  text-decoration: none;
 }
 
 /* o ponto lilás de novidade vale nas duas navs (briefing 2.8) */
 
 .chrome__nav-visitas {
   position: relative;
+}
+
+.chrome__nav-visitas .nav-movel__ponto {
+  top: 0.3rem;
+  right: 0.15rem;
 }
 
 .thread__responder a,
@@ -2349,7 +2395,7 @@ html.rolagem-descendo .nav-movel {
 /* a barra inferior nao cobre o fim do conteudo no mobile */
 
 @media (max-width: 47.99rem) {
-  .conteudo {
+  .chrome:has(.nav-movel) .conteudo {
     padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
   }
 }
@@ -2456,8 +2502,10 @@ html.rolagem-descendo .nav-movel {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: var(--espaco-3);
-  padding-block: var(--espaco-5);
+  min-height: calc(100dvh - 2 * var(--espaco-4));
+  padding-block: var(--espaco-4);
   text-align: center;
   text-wrap: balance;
 }
@@ -2476,19 +2524,25 @@ html.rolagem-descendo .nav-movel {
 }
 
 .boas-vindas__linha {
+  margin-top: calc(-1 * var(--espaco-2));
   color: var(--meta);
 }
 
 .boas-vindas__login {
   width: 100%;
-  max-width: 22rem;
-  margin-top: var(--espaco-4);
-  text-align: center;
+  max-width: 24rem;
+  margin-top: var(--espaco-3);
+  padding: var(--espaco-4);
+  background: var(--fundo-card);
+  border: 1px solid var(--borda-card);
+  border-radius: var(--raio-card);
+  box-shadow: var(--sombra-suave);
+  text-align: left;
 }
 
 .boas-vindas__login h2 {
-  margin-bottom: var(--espaco-2);
-  font-size: 1.25rem;
+  margin-bottom: var(--espaco-3);
+  font-size: 1.2rem;
   text-align: center;
 }
 
@@ -2499,36 +2553,57 @@ html.rolagem-descendo .nav-movel {
   flex-direction: column;
   gap: var(--espaco-3);
   width: 100%;
-  max-width: 22rem;
-  align-items: center;
-  text-align: center;
+  align-items: stretch;
+  text-align: left;
 }
 
 .entrar .campo {
   width: 100%;
-  text-align: center;
+  text-align: left;
 }
 
 .entrar > .botao {
-  align-self: center;
+  width: 100%;
 }
 
 .boas-vindas__links {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: var(--espaco-1) var(--espaco-3);
+  gap: var(--espaco-1) var(--espaco-2);
   max-width: 29rem;
   margin-top: var(--espaco-2);
-  padding-block: var(--espaco-2);
+  padding-block: var(--espaco-1);
 }
 
 .boas-vindas__links a {
   display: inline-flex;
   align-items: center;
-  min-height: 2.75rem;
+  min-height: 2.5rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: var(--raio-pill);
   color: var(--meta);
   font-size: 0.875rem;
+  text-decoration: none;
+  transition:
+    color var(--dur-ui) var(--curva-saida),
+    background var(--dur-ui) var(--curva-saida);
+}
+
+.boas-vindas__links a:hover {
+  color: var(--tinta);
+  background: color-mix(in srgb, var(--acento) 8%, transparent);
+  text-decoration: none;
+}
+
+.boas-vindas__links a[href="/convite"] {
+  color: var(--acento);
+  font-weight: 500;
+}
+
+.boas-vindas__links a[href="/convite"]:hover {
+  color: var(--acento-hover);
+  background: color-mix(in srgb, var(--acento) 12%, transparent);
 }
 
 /* cadastro: micro tutorial de conta */
@@ -2565,8 +2640,21 @@ html.rolagem-descendo .nav-movel {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
-  margin-top: var(--espaco-2);
+  margin-top: var(--espaco-1);
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--raio-pill);
+  color: var(--meta);
   font-size: 0.875rem;
+  text-decoration: none;
+  transition:
+    color var(--dur-ui) var(--curva-saida),
+    background var(--dur-ui) var(--curva-saida);
+}
+
+.convite__voltar:hover {
+  color: var(--tinta);
+  background: color-mix(in srgb, var(--acento) 8%, transparent);
+  text-decoration: none;
 }
 
 /* rodape: links quietos de faq e conduta */
@@ -2581,7 +2669,13 @@ html.rolagem-descendo .nav-movel {
 }
 
 .rodape a {
+  text-decoration: none;
   color: var(--meta);
+}
+
+.rodape a:hover {
+  color: var(--tinta);
+  text-decoration: underline;
 }
 
 /* boas vindas (briefing 5.7, passos 2 e 3): uma coluna centrada, uma
@@ -2956,7 +3050,11 @@ html.rolagem-descendo .nav-movel {
 
   .nav-movel,
   .chrome__nav a,
-  .nav-movel__icone {
+  .nav-movel__icone,
+  .menu-conta__gatilho,
+  .menu-conta__gatilho svg,
+  .boas-vindas__links a,
+  .convite__voltar {
     transition: none;
   }
 

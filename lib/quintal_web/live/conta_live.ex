@@ -75,7 +75,7 @@ defmodule QuintalWeb.ContaLive do
         <section class="conta__secao" aria-labelledby="conta-convites">
           <h2 id="conta-convites" class="conta__titulo">convites</h2>
           <div class="conta__card">
-            <div class="conta__linha">
+            <div class="conta__linha conta__linha--info">
               <span :if={@fundadora?} class="conta__valor">você fundou o quintal, chame quem quiser</span>
               <span :if={!@fundadora? && @convites_restantes > 0} class="conta__valor">
                 {convites_linha(@convites_restantes)}

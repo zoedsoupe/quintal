@@ -6,14 +6,14 @@
    lista quieta em vinho fechado. */
 
 .conta {
-  max-width: 40rem;
-  margin-inline: auto;
+  width: 100%;
+  max-width: var(--medida-leitura);
 }
 
 .conta__pagina {
   font-family: var(--fonte-leitura);
   font-weight: 500;
-  margin-bottom: var(--espaco-5);
+  margin-bottom: var(--espaco-4);
 }
 
 .conta__secao {
@@ -48,11 +48,22 @@
   min-height: 2.75rem;
 }
 
+.conta__linha--info {
+  min-height: auto;
+  padding-block: var(--espaco-1);
+}
+
 .conta__campo {
   display: flex;
   flex-direction: column;
   gap: var(--espaco-1);
   min-width: 0;
+}
+
+.conta__campo + .conta__campo {
+  padding-top: var(--espaco-3);
+  margin-top: var(--espaco-1);
+  border-top: 1px solid var(--borda-card);
 }
 
 .conta__rotulo {
@@ -67,9 +78,9 @@
 
 .conta__mono {
   font-family: var(--fonte-chrome);
-  font-size: 0.8125rem;
+  font-size: 0.9375rem;
   letter-spacing: 0.01em;
-  color: var(--meta);
+  color: var(--tinta);
   overflow-wrap: anywhere;
 }
 
@@ -80,39 +91,50 @@
   min-height: 2.75rem;
   font-family: var(--fonte-chrome);
   font-size: 0.875rem;
-  color: var(--meta);
+  font-weight: 500;
+  color: var(--acento);
   background: none;
   border: none;
-  padding: var(--espaco-2) var(--espaco-1);
+  border-radius: var(--raio);
+  padding: var(--espaco-2);
+  margin-left: calc(-1 * var(--espaco-2));
   cursor: pointer;
   text-decoration: none;
   flex-shrink: 0;
   align-self: flex-start;
   margin-top: 0;
+  transition:
+    color var(--dur-ui) var(--curva-saida),
+    background var(--dur-ui) var(--curva-saida);
 }
 
 .conta__link:hover {
-  color: var(--tinta);
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.15em;
+  color: var(--acento-hover);
+  background: color-mix(in srgb, var(--acento) 8%, transparent);
+  text-decoration: none;
 }
 
 /* copiar: icone e texto alternam para o check quando o codigo vai
    para a area de transferencia, sem tirar o foco do lugar */
 .conta__copiar {
   position: relative;
-  padding-left: calc(var(--espaco-1) + 1.25rem);
+  color: var(--meta);
+  font-weight: 400;
+  margin-left: 0;
+  margin-right: calc(-1 * var(--espaco-2));
+  padding: var(--espaco-2) var(--espaco-2) var(--espaco-2) calc(var(--espaco-2) + 1.25rem);
+  align-self: center;
 }
 
 .conta__copiar:hover {
   color: var(--tinta);
+  background: color-mix(in srgb, var(--acento) 8%, transparent);
   text-decoration: none;
 }
 
 .conta__copiar-icone {
   position: absolute;
-  left: var(--espaco-1);
+  left: var(--espaco-2);
   top: 50%;
   width: 1rem;
   height: 1rem;
@@ -141,17 +163,19 @@
 /* codigos de convite: chip de um fio, copia em texto quieto */
 .conta__linha--codigo code {
   font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
   color: var(--tinta);
-  border: 1px solid var(--sussurro);
+  background: color-mix(in srgb, var(--acento) 6%, var(--fundo));
+  border: 1px solid var(--borda-card);
   border-radius: var(--raio);
-  padding: 0.125rem 0.5rem;
+  padding: 0.2rem 0.6rem;
 }
 
 /* listas de linhas (sobre, sair): cara de app nativo, divisores de
    um fio entre os itens */
 .conta__card--lista {
   gap: 0;
-  padding-block: var(--espaco-2);
+  padding: var(--espaco-2);
 }
 
 .conta__item {
@@ -160,11 +184,11 @@
   justify-content: space-between;
   gap: var(--espaco-3);
   min-height: 2.75rem;
-  padding-inline: var(--espaco-2);
+  padding-inline: var(--espaco-3);
   color: var(--tinta);
   text-decoration: none;
   border-bottom: 1px solid var(--borda-card);
-  border-radius: var(--raio);
+  border-radius: calc(var(--raio-card) - var(--espaco-2));
   transition:
     background var(--transicao),
     color var(--transicao);
@@ -206,17 +230,23 @@
 
 .conta__item--sair:hover {
   color: var(--erro);
+  background: color-mix(in srgb, var(--erro) 9%, transparent);
+}
+
+.conta__item--sair:active {
+  background: color-mix(in srgb, var(--erro) 14%, transparent);
 }
 
 .conta__versao {
   font-family: var(--fonte-chrome);
   font-size: 0.75rem;
   color: var(--meta);
-  padding: var(--espaco-2) var(--espaco-2) 0;
+  padding: var(--espaco-2) var(--espaco-3) var(--espaco-1);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .conta__item,
+  .conta__link,
   .conta__copiar-icone,
   .conta__chevron {
     transition: none;

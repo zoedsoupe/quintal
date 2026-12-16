@@ -7,8 +7,10 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: var(--espaco-4);
-  padding-block: var(--espaco-5);
+  min-height: calc(100dvh - 12rem);
+  padding-block: var(--espaco-4);
   text-align: center;
 }
 
@@ -42,7 +44,7 @@
   flex-direction: column;
   gap: var(--espaco-3);
   max-width: var(--medida-leitura);
-  margin: var(--espaco-5) auto;
+  margin: var(--espaco-3) auto;
   padding: var(--espaco-4);
   text-align: left;
   background: var(--fundo);
@@ -91,13 +93,15 @@
 
 .passeio__links a {
   color: var(--acento);
-  text-decoration-color: color-mix(in srgb, var(--acento) 45%, transparent);
+  text-decoration: none;
   text-underline-offset: 0.18em;
   transition: color var(--dur-ui) var(--curva-saida);
 }
 
 .passeio__links a:hover {
   color: var(--acento-hover);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--acento) 45%, transparent);
 }
 
 /* a última prosa do canto: um recorte editorial calmo dentro do
@@ -188,8 +192,10 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: var(--espaco-3);
-  padding-block: var(--espaco-5);
+  min-height: calc(100dvh - 2 * var(--espaco-4));
+  padding-block: var(--espaco-4);
   text-align: center;
 }
 
@@ -212,11 +218,34 @@
   flex-direction: column;
   gap: var(--espaco-3);
   width: 100%;
-  max-width: 22rem;
+  max-width: 24rem;
+  margin-top: var(--espaco-2);
+  padding: var(--espaco-4);
+  background: var(--fundo-card);
+  border: 1px solid var(--borda-card);
+  border-radius: var(--raio-card);
+  box-shadow: var(--sombra-suave);
   text-align: left;
 }
 
+.convite__form > .botao {
+  width: 100%;
+}
+
 .convite__linha {
+  max-width: 24rem;
   font-size: 0.875rem;
   color: var(--meta);
+}
+
+.convite__linha a {
+  color: var(--acento);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.convite__linha a:hover {
+  color: var(--acento-hover);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
 }

@@ -51,6 +51,7 @@
      solido por preset, nao derivacao: misturado com o acento nao passa
      AA nos quatroThemes */
   --tipo-lero: #2e6b4c;
+  --sucesso: var(--tipo-lero);
 
   /* quanto do acento do tipo entra no fundo do card: pitada quieta no
      claro, dose maior no escuro (6% sobre fundo quase preto some) */

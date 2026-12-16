@@ -33,8 +33,9 @@
   align-items: center;
   gap: var(--espaco-2);
   min-height: 2.75rem;
+  margin-inline: calc(-1 * var(--espaco-2));
   padding-block: var(--espaco-2);
-  padding-inline: var(--espaco-1);
+  padding-inline: var(--espaco-2);
   border-radius: var(--raio);
   transition: background var(--dur-ui) var(--curva-saida);
 }
@@ -49,6 +50,7 @@
   display: inline-flex;
   flex: none;
   border-radius: 50%;
+  text-decoration: none;
 }
 
 .visitas__avatar {
@@ -216,7 +218,15 @@
   color: var(--meta);
 }
 
-.visitas__ja-vistas .visitas__nome,
+.visitas__ja-vistas .visitas__grupo:first-of-type {
+  margin-top: var(--espaco-2);
+}
+
+.visitas__ja-vistas .visitas__nome {
+  color: color-mix(in srgb, var(--tinta) 78%, var(--meta));
+  font-weight: 500;
+}
+
 .visitas__ja-vistas .visitas__evento {
   color: var(--meta);
 }
