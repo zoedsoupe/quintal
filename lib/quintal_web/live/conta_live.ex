@@ -148,8 +148,7 @@ defmodule QuintalWeb.ContaLive do
               rel="noopener"
               class="conta__item"
             >
-              código-fonte
-              <Lucideicons.external_link class="conta__chevron" aria-hidden="true" />
+              código-fonte <Lucideicons.external_link class="conta__chevron" aria-hidden="true" />
             </a>
             <a href="/conta/exportar" class="conta__item">
               exportar meus dados

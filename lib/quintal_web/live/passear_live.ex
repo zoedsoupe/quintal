@@ -84,7 +84,7 @@ defmodule QuintalWeb.PassearLive do
       descoberta ->
         canto = Cantos.get(descoberta.did) || %Quintal.Canto{}
         nome = [descoberta.did] |> Cantos.nomes() |> Map.get(descoberta.did)
-        ultima_prosa = Prosas.list_por_autor(descoberta.did, limit: 1) |> List.first()
+        ultima_prosa = descoberta.did |> Prosas.list_por_autor(limit: 1) |> List.first()
 
         {:noreply,
          assign(socket,

@@ -35,7 +35,7 @@ defmodule QuintalWeb.VisitasLive do
         anteriores = Visitas.eventos_anteriores(did)
         pendentes = Depoimentos.pendentes(did)
         if connected?(socket), do: Visitas.marcar_lido(did)
-        uris_pendentes = pendentes |> Enum.map(& &1.uri) |> MapSet.new()
+        uris_pendentes = MapSet.new(pendentes, & &1.uri)
 
         eventos = filtrar_pendentes(eventos, uris_pendentes)
         anteriores = filtrar_pendentes(anteriores, uris_pendentes)
@@ -268,7 +268,10 @@ defmodule QuintalWeb.VisitasLive do
                   initial={Map.get(@nomes, depoimento.autor_did) || depoimento.autor.handle}
                 />
                 <div class="visita-pendente__quem">
-                  <.link navigate={~p"/canto/#{depoimento.autor.handle}"} class="visita-pendente__nome">
+                  <.link
+                    navigate={~p"/canto/#{depoimento.autor.handle}"}
+                    class="visita-pendente__nome"
+                  >
                     {Map.get(@nomes, depoimento.autor_did) || depoimento.autor.handle}
                   </.link>
                   <time
