@@ -1,6 +1,6 @@
 # quintal: especificação de produto e arquitetura
 
-v0.3, outubro 2026. documento vivo, revisto a cada decisão. a auditoria que originou esta versão está em [`quintal-auditoria.md`](./quintal-auditoria.md).
+v0.4, dezembro 2026. documento vivo, revisto a cada decisão. a auditoria que originou a v0.3 está em [`quintal-auditoria.md`](./quintal-auditoria.md).
 
 > "isso aqui é o meu lugar na internet, e essas são as pessoas que eu escolhi dividir ele comigo."
 
@@ -8,6 +8,9 @@ v0.3, outubro 2026. documento vivo, revisto a cada decisão. a auditoria que ori
 
 ## 0. changelog
 
+- **v0.4 (dezembro 2026)** — migração postgres → sqlite e fly → homelab:
+  - **banco**: sqlite com WAL e transações `:immediate`; o único escritor pesado é o genserver de ingestão e a escrita do usuário acontece primeiro no pds, fora do caminho crítico do índice. a rejeição da v0.3 foi revertida porque o volume medido e o modelo de concorrência sustentam um nó único. backup por snapshot consistente do sqlite, nunca `cp` do arquivo vivo.
+  - **deploy**: um container e um volume local no homelab; `DATABASE_PATH` substitui `DATABASE_URL`; fly deixa de ser destino.
 - **v0.3 (outubro 2026)** — reconciliação spec↔código a partir da auditoria:
   - **ingestão**: jetstream (relay filtrado) no lugar de subscribeRepos/cbor; genserver único no lugar de genstage.
   - **jobs**: task.supervisor no alpha; oban quando a carga pedir.
@@ -199,7 +202,7 @@ o quintal é um **appview atproto, não um host**. a pessoa autentica com sua id
 ```
                  ┌─────────────┐
    jetstream --> │  ingestão   │ --> ┌────────────┐
-   (relay wss,   │ (genserver) │     │  postgres  │
+   (relay wss,   │ (genserver) │     │   sqlite   │
    place.quintal)│             │     │  (índice)  │
                  └─────────────┘     └─────┬──────┘
                                           │ ecto
@@ -229,25 +232,25 @@ estilo da casa: deps mínimas, behaviours em vez de use, pattern matching em vez
 | ----------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | web         | phoenix + liveview, ssr                           | sem spa. gettext desde a linha 1 (v1: só o domínio `errors` externalizado; a microcopy do chrome nasce em pt-br e migra depois) |
 | atproto     | proto_rune (dogfood)                              | requisitos detalhados na seção 9                                                                                              |
-| ingestão    | jetstream (relay filtrado), genserver único, postgres | genstage/broadway só se a contra-pressão aparecer; no alpha não aparece                                                    |
-| banco       | postgres, jsonb mais colunas extraídas            | sqlite considerado e rejeitado: escrita do jetstream concorrente com leitura web. backup: pg_dump agendado para object storage |
+| ingestão    | jetstream (relay filtrado), genserver único, sqlite | genstage/broadway só se a contra-pressão aparecer; no alpha não aparece                                                      |
+| banco       | sqlite, json em text mais colunas extraídas       | WAL + transações `:immediate`; backup contínuo ou `.backup` para offsite, nunca `cp` do arquivo vivo                       |
 | jobs        | task.supervisor no alpha                          | backfill e eventos síncronos; oban quando a carga pedir (não antes)                                                            |
 | http        | via proto_rune                                    | finch fica transitivo; o quintal não fala http direto                                                                          |
 | testes      | mox na fronteira (adapter http + behaviours)      | `ProtoRune.HTTPClient.Adapter`, `Quintal.Auth`, `Quintal.PDS`; bypass com fixtures de pds se um dia valer a pena               |
 | cache       | ets para resolução de identidade                  | o cache do proto_rune (`ProtoRune.Atproto.Identity.Cache`), ligado no supervision tree, com ttl curto                          |
-| dev e infra | imagem OCI + módulo nix, um vps, fly              | dockerfile multi-stage gera a imagem; flake expõe `nixosModules.quintal` rodando a imagem pinada (padrão do pesque). fly continua uma saída |
+| dev e infra | imagem OCI + módulo nix, homelab                  | dockerfile multi-stage gera a imagem; flake expõe `nixosModules.quintal` rodando a imagem pinada; um volume local guarda o sqlite |
 
-### 8.4 o índice (postgres)
+### 8.4 o índice (sqlite)
 
 tabelas e colunas principais:
 
 - **identidades**: did (pk), handle, pds_url, atualizado_em
 - **prosas**: uri (pk), autor_did, cid, texto, tipo, reply_root, reply_parent, langs, audio_blob, audio_alt, created_at, indexed_at (áudio sustenta o lero)
-- **prosa_imagens**: prosa_uri, posicao, blob (jsonb no formato do lexicon), alt
+- **prosa_imagens**: prosa_uri, posicao, blob (json em text no formato do lexicon), alt
 - **recados**: uri (pk), autor_did, subject_did, texto, oculto (bool), created_at
 - **depoimentos**: uri (pk), autor_did, subject_did, texto, aceito (bool, null até decisão), created_at
-- **blogrolls**: dono_did (pk), items (jsonb), updated_at
-- **cantos**: dono_did (pk), tema, cor, blocos (array de texto), bio, links (jsonb), avatar (map), nome (de exibição, local do appview, fora do record), updated_at
+- **blogrolls**: dono_did (pk), items (json em text), updated_at
+- **cantos**: dono_did (pk), tema, cor, blocos (json array de texto), bio, links (json em text), avatar (json em text), nome (de exibição, local do appview, fora do record), updated_at
 - **follows**: seguidor_did, seguido_did, uri, created_at (pk composta; uri guardada para processar deletes)
 - **convites**: codigo (pk), criado_por, usado_por, criado_em, usado_em
 - **visitas_eventos**: id, dono_did, tipo (recado, resposta, novo_leitor, depoimento, leitura, mencao), ref_uri, autor_did, created_at. único por (tipo, ref_uri, autor_did): leituras são uma por pessoa por prosa

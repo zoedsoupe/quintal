@@ -44,8 +44,8 @@ o quintal é um **appview atproto, não um host**. você autentica com sua ident
 
 ```
                  ┌─────────────┐
-   firehose  --> │  ingestão   │ --> ┌────────────┐
-  (relay wss)    │             │     │  postgres  │
+   jetstream --> │  ingestão   │ --> ┌────────────┐
+  (relay wss)    │             │     │   sqlite   │
                  └─────────────┘     │  (índice)  │
                                      └─────┬──────┘
    ┌───────────────┐  oauth + xrpc         │
@@ -61,16 +61,16 @@ o quintal é um **appview atproto, não um host**. você autentica com sua ident
 | ----------- | --------------------------------------------------------------- |
 | web         | phoenix + liveview, ssr. sem spa, gettext desde a linha 1       |
 | atproto     | [proto_rune](https://github.com/zoedsoupe/proto_rune) (dogfood) |
-| ingestão    | websocket do firehose, upsert idempotente por uri               |
-| banco       | postgres, jsonb mais colunas extraídas                          |
-| jobs        | oban                                                            |
-| http        | finch                                                           |
+| ingestão    | websocket do jetstream, upsert idempotente por uri              |
+| banco       | sqlite, json em text mais colunas extraídas                       |
+| jobs        | task.supervisor                                                  |
+| http        | finch via proto_rune                                              |
 | testes      | mox na fronteira xrpc, bypass com fixtures de pds               |
-| dev e infra | nix flake, fly.io, caddy                                        |
+| dev e infra | imagem OCI, nix flake, homelab, caddy                             |
 
 ## rodando localmente
 
-precisa de elixir 1.20, otp 28 e postgres.
+precisa de elixir 1.20 e otp 28; o banco sqlite fica em `quintal_dev.db`.
 
 ```sh
 mix setup          # deps, banco, assets
