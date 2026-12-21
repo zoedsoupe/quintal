@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.0](https://github.com/zoedsoupe/quintal/compare/v1.2.0...v1.3.0) (2026-12-21)
+
+
+### Features
+
+* migrate lexicons nsid to authority domain ([0ff97ac](https://github.com/zoedsoupe/quintal/commit/0ff97ac4609ec26323fcf78e4c24f90a47af7a89))
+* **sqlite:** import production CSV data ([54678d8](https://github.com/zoedsoupe/quintal/commit/54678d862b63d9a448f214389524a78e4b4c5d9d))
+
 ## [1.2.0](https://github.com/zoedsoupe/quintal/compare/v1.1.0...v1.2.0) (2026-12-16)
 
 
