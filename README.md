@@ -85,6 +85,14 @@ mix ecto.reset     # derruba e recria o banco de dev
 mix precommit      # compile --warnings-as-errors + format + test
 ```
 
+## patrocinadores
+
+<p align="center">
+  <a href="https://github.com/sponsors/zoedsoupe">
+    <img src="https://raw.githubusercontent.com/zoedsoupe/zoedsoupe/master/sponsorkit/sponsors.svg" alt="Patrocinadores" />
+  </a>
+</p>
+
 # licenca
 
 [AGPLv3](./LICENSE)

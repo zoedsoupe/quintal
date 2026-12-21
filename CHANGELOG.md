@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.2.0](https://github.com/zoedsoupe/quintal/compare/v1.1.0...v1.2.0) (2026-12-16)
+
+
+### Features
+
+* **ui:** audio player acessivel com scaleX/buffering e lero recorder com ondas e preview ([fbda970](https://github.com/zoedsoupe/quintal/commit/fbda970c737f51ced401ff0ce9bd65a4e4fb46df))
+* **ui:** card interativo, grade e lightbox de imagens, confirmacao dialog, ProsaLive e feed buffer ([17bb182](https://github.com/zoedsoupe/quintal/commit/17bb182aadd8cf7f4d3dfbb0a5bd321dfb09dfa4))
+* **ui:** composer markdown wrap, descartar rascunho, grid expand, visualViewport e mencoes ARIA ([88feb97](https://github.com/zoedsoupe/quintal/commit/88feb977c2be8d3c33c7dcac981b55f183418be9))
+* **ui:** fundacao visual app-native, tokens de movimento, tipografia e flash ([63cefb0](https://github.com/zoedsoupe/quintal/commit/63cefb0c83d0ab910e5b215049d34f3266b7ad28))
+* **ui:** modo arrumar app-native, swatches AA, FLIP/drop em blocos e avatar cropper acessivel ([fa10962](https://github.com/zoedsoupe/quintal/commit/fa10962db128bfae6c42f2565f1373058eaf1abb))
+* **ui:** navegacao ativa, shell app-native, menu da conta, scroll-hide e theme-color ([1933628](https://github.com/zoedsoupe/quintal/commit/193362842f7ff14bc880cdca2122656e3b5bfc56))
+* **ui:** passear tematizado, visitas com avatares/ja vistas, conta com chevrons/confirmacao, boas-vindas e erros 100dvh ([9b3035f](https://github.com/zoedsoupe/quintal/commit/9b3035ffb64485be55d22cf45272f83ae3103ebe))
+
+
+### Bug Fixes
+
+* credo ([58599a5](https://github.com/zoedsoupe/quintal/commit/58599a503ca3cfca5c10a74a018b01d6ab8575e5))
+* **ui:** centraliza modal de confirmação sem lag e pole onboarding, páginas editoriais e temas ([28f8aa0](https://github.com/zoedsoupe/quintal/commit/28f8aa03e8d7627c9a61c4b30495617103da4053))
+* **ui:** remove underlines de nav/avatares, alinha eixos de conta/visitas e refina login/convite ([4541f2e](https://github.com/zoedsoupe/quintal/commit/4541f2e04ddcd47f710437bd36c0753a596791e7))
+
 ## [1.1.0](https://github.com/zoedsoupe/quintal/compare/v1.0.0...v1.1.0) (2026-11-03)
 
 
