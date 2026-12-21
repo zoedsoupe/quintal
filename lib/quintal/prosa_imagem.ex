@@ -4,7 +4,7 @@ defmodule Quintal.ProsaImagem do
   `#imagem`, spec 10.1): a referência do blob no pds do autor e o alt
   obrigatório. Máximo de 4 por prosa, ordem guardada em `posicao`.
 
-  O blob fica em jsonb no formato do lexicon (`%{"$type" => "blob",
+  O blob fica em json no formato do lexicon (`%{"$type" => "blob",
   "ref" => %{"$link" => cid}, "mimeType" => _, "size" => _}`): é o que
   a firehose ecoa e o que a página precisa para montar a url de
   leitura.

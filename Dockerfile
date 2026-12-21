@@ -1,22 +1,3 @@
-# This file is based on these images:
-#
-#   - https://hub.docker.com/r/hexpm/elixir/tags - for the builder image
-#     E.g.: docker.io/hexpm/elixir:1.20.5-erlang-29.1.2-debian-trixie-20261027-slim
-#   - https://hub.docker.com/_/debian/tags?name=trixie-20261027-slim - for the runner image
-#     E.g.: docker.io/debian:trixie-20261027-slim
-#
-# Find builder and runner images on Docker Hub or on Hex's Build Server (Bob).
-# We recommend using Bob's Web UI to find recent tags:
-#
-#   - https://bob.hex.pm/docker
-#
-# We suggest using the same Debian version for both the builder and runner images.
-#
-# We suggest Debian/Ubuntu instead of Alpine to avoid production compatibility issues
-# (such as DNS resolution failures, and dynamically linked NIFs/precompiled binaries).
-#
-# For finding packages in Debian, search on https://packages.debian.org/.
-
 ARG ELIXIR_VERSION=1.20.5
 ARG OTP_VERSION=29.1.2
 ARG DEBIAN_VERSION=trixie-20261027-slim
@@ -89,7 +70,9 @@ ENV LANGUAGE=en_US:en
 ENV LC_ALL=en_US.UTF-8
 
 WORKDIR "/app"
-RUN chown nobody /app
+RUN chown nobody /app \
+  && mkdir -p /data \
+  && chown nobody /data
 
 # set runner ENV
 ENV MIX_ENV="prod"
@@ -104,4 +87,4 @@ USER nobody
 # above and adding an entrypoint. See https://github.com/krallin/tini for details
 # ENTRYPOINT ["/tini", "--"]
 
-CMD ["/app/bin/server"]
+CMD ["/app/bin/entrypoint"]
