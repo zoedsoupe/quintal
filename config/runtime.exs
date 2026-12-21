@@ -116,7 +116,7 @@ if config_env() == :prod do
       ip: {0, 0, 0, 0, 0, 0, 0, 0}
     ],
     secret_key_base: secret_key_base,
-    check_origin: ["https://#{host}", "https://quintal.fly.dev"]
+    check_origin: ["https://#{host}"]
 
   config :quintal, :session_key, :crypto.hash(:sha256, session_key)
 end

@@ -13,7 +13,7 @@ kill_signal = 'SIGTERM'
   release_command = '/app/bin/migrate'
 
 [env]
-  PHX_HOST = 'quintal.fly.dev'
+  PHX_HOST = 'quintal.blog.br'
   PORT = '8080'
 
 [http_service]

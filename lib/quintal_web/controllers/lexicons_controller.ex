@@ -1,7 +1,7 @@
 defmodule QuintalWeb.LexiconsController do
   @moduledoc """
   Visão humana dos lexicons `place.quintal.*`, servida em
-  `quintal.place/lexicons`. Lê os mesmos arquivos JSON servidos crus
+  `quintal.blog.br/lexicons`. Lê os mesmos arquivos JSON servidos crus
   em `/lexicons/:nsid.json` e usados pela validação: fonte única,
   nada de schema duplicado (spec 9.4). Embutidos em tempo de
   compilação: os lexicons só mudam junto com um deploy.

@@ -37,7 +37,7 @@ defmodule QuintalWeb.FaqLiveTest do
 
     assert html =~ "atproto.com/specs"
     assert html =~ "atproto.com/guides"
-    assert html =~ "quintal.place/lexicons"
+    assert html =~ "quintal.blog.br/lexicons"
     assert html =~ "https://github.com/zoedsoupe/quintal"
   end
 
@@ -46,7 +46,7 @@ defmodule QuintalWeb.FaqLiveTest do
 
     assert html =~ ~s(id="atproto")
     assert html =~ ~s(id="detalhe-tecnico")
-    assert html =~ ~s(href="https://quintal.place/lexicons")
+    assert html =~ ~s(href="https://quintal.blog.br/lexicons")
     assert html =~ ~s(class="chrome__topo")
   end
 end

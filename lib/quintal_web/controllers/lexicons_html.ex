@@ -1,6 +1,6 @@
 defmodule QuintalWeb.LexiconsHTML do
   @moduledoc """
-  Templates da visão humana dos lexicons em `quintal.place/lexicons`.
+  Templates da visão humana dos lexicons em `quintal.blog.br/lexicons`.
   Página de leitura, sem chrome do app: quem chega aqui quer o
   contrato técnico, não o quintal logado.
   """

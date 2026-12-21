@@ -4,7 +4,7 @@ defmodule QuintalWeb.LexiconsControllerTest do
   test "GET /lexicons lista todos os lexicons" do
     html =
       :get
-      |> build_conn("http://quintal.place/lexicons")
+      |> build_conn("http://quintal.blog.br/lexicons")
       |> get("/lexicons")
       |> html_response(200)
 
@@ -18,7 +18,7 @@ defmodule QuintalWeb.LexiconsControllerTest do
   test "GET /lexicons/:nsid mostra um lexicon" do
     html =
       :get
-      |> build_conn("http://quintal.place/lexicons/place.quintal.feed.prosa")
+      |> build_conn("http://quintal.blog.br/lexicons/place.quintal.feed.prosa")
       |> get("/lexicons/place.quintal.feed.prosa")
       |> html_response(200)
 
@@ -33,21 +33,12 @@ defmodule QuintalWeb.LexiconsControllerTest do
   test "GET /lexicons/:nsid desconhecido responde 404" do
     conn =
       :get
-      |> build_conn("http://quintal.place/lexicons/place.quintal.nao.existe")
+      |> build_conn("http://quintal.blog.br/lexicons/place.quintal.nao.existe")
       |> get("/lexicons/place.quintal.nao.existe")
 
     html = html_response(conn, 404)
     assert html =~ "<h1>o axô procurou"
     assert length(Regex.scan(~r/<html\b/, html)) == 1
     assert length(Regex.scan(~r|/assets/app\.css|, html)) == 1
-  end
-
-  test "host do app não serve a documentação" do
-    conn =
-      :get
-      |> build_conn("http://quintal.blog.br/lexicons")
-      |> get("/lexicons")
-
-    assert html_response(conn, 404)
   end
 end

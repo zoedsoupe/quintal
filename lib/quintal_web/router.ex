@@ -1,11 +1,6 @@
 defmodule QuintalWeb.Router do
   use QuintalWeb, :router
 
-  # hosts atendidos por scope: produção usa os domínios do config.exs,
-  # dev e test sobrescrevem com hosts locais
-  @app_hosts Application.compile_env(:quintal, [__MODULE__, :app_hosts])
-  @docs_hosts Application.compile_env(:quintal, [__MODULE__, :docs_hosts])
-
   pipeline :browser do
     plug :accepts, ["html"]
     plug :fetch_session
@@ -28,8 +23,11 @@ defmodule QuintalWeb.Router do
     plug QuintalWeb.PortariaPlug
   end
 
-  scope "/", QuintalWeb, host: @app_hosts do
+  scope "/", QuintalWeb do
     pipe_through :browser
+
+    get "/lexicons", LexiconsController, :index
+    get "/lexicons/:nsid", LexiconsController, :show
 
     live_session :quintal, on_mount: [{QuintalWeb.SessaoHook, :unificado}] do
       live "/", LandingLive
@@ -60,18 +58,9 @@ defmodule QuintalWeb.Router do
     post "/convite", ConviteController, :create
   end
 
-  scope "/", QuintalWeb, host: @app_hosts do
+  scope "/", QuintalWeb do
     pipe_through :api
 
     get "/oauth/client-metadata.json", OAuthController, :client_metadata
-  end
-
-  # visão humana dos lexicons, no domínio público da documentação.
-  # os json crus saem pelo Plug.Static em /lexicons/:nsid.json
-  scope "/", QuintalWeb, host: @docs_hosts do
-    pipe_through :browser
-
-    get "/lexicons", LexiconsController, :index
-    get "/lexicons/:nsid", LexiconsController, :show
   end
 end

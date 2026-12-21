@@ -197,10 +197,10 @@ defmodule QuintalWeb.FaqLive do
           os guias em
           <a href="https://atproto.com/guides/overview" target="_blank" rel="noopener">atproto.com/guides</a>
           e os lexicons do quintal são públicos em <a
-            href="https://quintal.place/lexicons"
+            href="https://quintal.blog.br/lexicons"
             target="_blank"
             rel="noopener"
-          >quintal.place/lexicons</a>.
+          >quintal.blog.br/lexicons</a>.
         </p>
 
         <.link navigate={~p"/"} class="botao botao--fantasma">voltar</.link>
