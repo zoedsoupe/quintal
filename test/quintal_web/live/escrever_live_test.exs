@@ -76,8 +76,8 @@ defmodule QuintalWeb.EscreverLiveTest do
   test "escrever prosa publica e volta pro início", %{conn: conn} do
     identidade("did:plc:alice", "alice.bsky.social")
 
-    stub(Quintal.PDS.Mock, :create_record, fn _session, "place.quintal.feed.prosa", _record ->
-      {:ok, %{uri: "at://did:plc:alice/place.quintal.feed.prosa/abc", cid: "bafy1"}}
+    stub(Quintal.PDS.Mock, :create_record, fn _session, "br.blog.quintal.feed.prosa", _record ->
+      {:ok, %{uri: "at://did:plc:alice/br.blog.quintal.feed.prosa/abc", cid: "bafy1"}}
     end)
 
     {:ok, view, _html} = live(loga_como_alice(conn), "/prosear")
@@ -112,10 +112,10 @@ defmodule QuintalWeb.EscreverLiveTest do
     identidade("did:plc:alice", "alice.bsky.social")
 
     stub(Quintal.PDS.Mock, :create_record, fn _session,
-                                              "place.quintal.feed.prosa",
+                                              "br.blog.quintal.feed.prosa",
                                               %{"reply" => %{"parent" => %{"uri" => uri}}} ->
       assert uri == prosa.uri
-      {:ok, %{uri: "at://did:plc:alice/place.quintal.feed.prosa/res", cid: "bafy2"}}
+      {:ok, %{uri: "at://did:plc:alice/br.blog.quintal.feed.prosa/res", cid: "bafy2"}}
     end)
 
     {:ok, view, _html} = live(loga_como_alice(conn), "/prosear?reply=#{prosa.uri}")
@@ -156,8 +156,8 @@ defmodule QuintalWeb.EscreverLiveTest do
     prosa_do_beto()
     identidade("did:plc:alice", "alice.bsky.social")
 
-    stub(Quintal.PDS.Mock, :create_record, fn _session, "place.quintal.canto.recado", %{"subject" => "did:plc:beto"} ->
-      {:ok, %{uri: "at://did:plc:alice/place.quintal.canto.recado/r1", cid: "bafy3"}}
+    stub(Quintal.PDS.Mock, :create_record, fn _session, "br.blog.quintal.canto.recado", %{"subject" => "did:plc:beto"} ->
+      {:ok, %{uri: "at://did:plc:alice/br.blog.quintal.canto.recado/r1", cid: "bafy3"}}
     end)
 
     {:ok, view, _html} = live(loga_como_alice(conn), "/recadar?para=beto.bsky.social")

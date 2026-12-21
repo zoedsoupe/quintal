@@ -27,15 +27,46 @@ config :phoenix, :json_library, JSON
 config :phoenix_live_view, root_tag_attribute: "phx-r"
 
 # AT Protocol OAuth, shared parts. client_id and redirect_uri are set
-# per environment. Scope stays restricted to the place.quintal.*
-# collections: never broad atproto access, never Bluesky collections.
-# NOTE: partial wildcards (place.quintal.canto.*) are invalid per the
+# per environment. Scope stays restricted to the quintal collections:
+# never broad atproto access, never Bluesky collections.
+#
+# New writes target the current br.blog.quintal.* collections, while the
+# legacy place.quintal.* collections stay in the request so existing
+# records keep being readable and addressable. Sessions granted only the
+# old scope are asked to reauthorize before they can write.
+#
+# NOTE: partial wildcards (br.blog.quintal.canto.*) are invalid per the
 # atproto permission spec; each collection must be listed explicitly.
 # Blob upload is a separate permission from repo: without blob:,
 # com.atproto.repo.uploadBlob answers 403 (mirror of the lexicon accept).
 config :quintal, Quintal.Auth.ProtoRune,
   scope:
-    "atproto repo:place.quintal.feed.prosa repo:place.quintal.canto.config repo:place.quintal.canto.blogroll repo:place.quintal.canto.depoimento repo:place.quintal.canto.recado repo:place.quintal.graph.follow blob:image/jpeg blob:image/png blob:image/webp blob:audio/mpeg blob:audio/mp4 blob:audio/ogg blob:audio/webm blob:audio/wav"
+    Enum.join(
+      [
+        "atproto",
+        "repo:place.quintal.feed.prosa",
+        "repo:br.blog.quintal.feed.prosa",
+        "repo:place.quintal.canto.config",
+        "repo:br.blog.quintal.canto.config",
+        "repo:place.quintal.canto.blogroll",
+        "repo:br.blog.quintal.canto.blogroll",
+        "repo:place.quintal.canto.depoimento",
+        "repo:br.blog.quintal.canto.depoimento",
+        "repo:place.quintal.canto.recado",
+        "repo:br.blog.quintal.canto.recado",
+        "repo:place.quintal.graph.follow",
+        "repo:br.blog.quintal.graph.follow",
+        "blob:image/jpeg",
+        "blob:image/png",
+        "blob:image/webp",
+        "blob:audio/mpeg",
+        "blob:audio/mp4",
+        "blob:audio/ogg",
+        "blob:audio/webm",
+        "blob:audio/wav"
+      ],
+      " "
+    )
 
 # Configure the endpoint
 config :quintal, QuintalWeb.Endpoint,

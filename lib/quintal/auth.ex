@@ -10,8 +10,13 @@ defmodule Quintal.Auth do
   refreshes the tokens proactively. From there the browser cookie carries
   only the `did`, and `current_session/1` resolves it to a live session.
 
-  Scope is restricted to the `place.quintal.*` collections, never broad
-  atproto access, never Bluesky collections.
+  Scope is restricted to the quintal collections, never broad atproto
+  access, never Bluesky collections. The authorization request carries
+  both the legacy `place.quintal.*` collections (for records that already
+  exist) and the current `br.blog.quintal.*` collections (used by new
+  writes). A persisted session without every current repo scope is not
+  usable: `current_session/1` returns `{:error, :reauthorization_required}`
+  so the person reconnects before a write reaches the PDS and 403s.
   """
 
   @typedoc "Opaque authorization flow state between redirect and callback."

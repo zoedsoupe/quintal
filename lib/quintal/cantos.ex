@@ -4,7 +4,7 @@ defmodule Quintal.Cantos do
   tema (papel, madrugada, gloss), cor de acento opcional, ordem dos
   blocos do arrastar e soltar, bio e links.
 
-  `arrumar/2` escreve o record único `place.quintal.canto.config`
+  `arrumar/2` escreve o record único `br.blog.quintal.canto.config`
   (`literal:self`, spec 10.5) no pds da pessoa e indexa otimista;
   `indexar/2` é o upsert por `dono_did` compartilhado com
   `Quintal.Ingestao` e o backfill do `Quintal.Bootstrap`. A decoração
@@ -20,11 +20,10 @@ defmodule Quintal.Cantos do
   import Quintal.Record, only: [campo: 2, parse_datetime: 1]
 
   alias Quintal.Canto
+  alias Quintal.Collections
   alias Quintal.Repo
 
   require Logger
-
-  @canto_config "place.quintal.canto.config"
 
   @blocos_padrao ~w(prosas recados quem-eu-leio)
 
@@ -73,7 +72,8 @@ defmodule Quintal.Cantos do
     if changeset.valid? do
       record = monta_record(changeset)
 
-      with {:ok, %{uri: _uri, cid: _cid}} <- pds().put_record(session, @canto_config, "self", record, []),
+      with {:ok, %{uri: _uri, cid: _cid}} <-
+             pds().put_record(session, Collections.current(:canto_config), "self", record, []),
            {:ok, canto} <- indexar(session.did, %{value: record}) do
         guardar_nome_local(session.did, attrs, canto)
       end

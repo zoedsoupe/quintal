@@ -38,16 +38,16 @@ defmodule Quintal.ProsasTest do
     test "escreve no pds e indexa otimista", %{session: session} do
       indexa_identidade()
 
-      expect(PDSMock, :create_record, fn _session, "place.quintal.feed.prosa", record ->
+      expect(PDSMock, :create_record, fn _session, "br.blog.quintal.feed.prosa", record ->
         assert record["text"] == "bom dia, quintal"
         assert {:ok, _, _} = DateTime.from_iso8601(record["createdAt"])
 
-        {:ok, %{uri: "at://did:plc:alice/place.quintal.feed.prosa/abc", cid: "bafy1"}}
+        {:ok, %{uri: "at://did:plc:alice/br.blog.quintal.feed.prosa/abc", cid: "bafy1"}}
       end)
 
       assert {:ok, prosa} = Prosas.prosear(session, "bom dia, quintal")
 
-      assert prosa.uri == "at://did:plc:alice/place.quintal.feed.prosa/abc"
+      assert prosa.uri == "at://did:plc:alice/br.blog.quintal.feed.prosa/abc"
       assert prosa.cid == "bafy1"
       assert prosa.texto == "bom dia, quintal"
       assert prosa.autor_did == "did:plc:alice"
@@ -62,13 +62,13 @@ defmodule Quintal.ProsasTest do
     test "markdown vira facets no record", %{session: session} do
       indexa_identidade()
 
-      expect(PDSMock, :create_record, fn _session, "place.quintal.feed.prosa", record ->
+      expect(PDSMock, :create_record, fn _session, "br.blog.quintal.feed.prosa", record ->
         assert [facet] = record["facets"]
 
         assert facet["index"] == %{"byteStart" => 2, "byteEnd" => 6}
-        assert [%{"$type" => "place.quintal.richtext.facet#bold"}] = facet["features"]
+        assert [%{"$type" => "br.blog.quintal.richtext.facet#bold"}] = facet["features"]
 
-        {:ok, %{uri: "at://did:plc:alice/place.quintal.feed.prosa/fac", cid: "bafy2"}}
+        {:ok, %{uri: "at://did:plc:alice/br.blog.quintal.feed.prosa/fac", cid: "bafy2"}}
       end)
 
       assert {:ok, _prosa} = Prosas.prosear(session, "**bold** dia")
@@ -77,10 +77,10 @@ defmodule Quintal.ProsasTest do
     test "texto sem markdown sai sem facets", %{session: session} do
       indexa_identidade()
 
-      expect(PDSMock, :create_record, fn _session, "place.quintal.feed.prosa", record ->
+      expect(PDSMock, :create_record, fn _session, "br.blog.quintal.feed.prosa", record ->
         refute Map.has_key?(record, "facets")
 
-        {:ok, %{uri: "at://did:plc:alice/place.quintal.feed.prosa/sem", cid: "bafy3"}}
+        {:ok, %{uri: "at://did:plc:alice/br.blog.quintal.feed.prosa/sem", cid: "bafy3"}}
       end)
 
       assert {:ok, _prosa} = Prosas.prosear(session, "bom dia, quintal")
@@ -89,9 +89,9 @@ defmodule Quintal.ProsasTest do
     test "tipo vai pro record quando é um valor conhecido", %{session: session} do
       indexa_identidade()
 
-      expect(PDSMock, :create_record, fn _session, _collection, record ->
+      expect(PDSMock, :create_record, fn _session, "br.blog.quintal.feed.prosa", record ->
         assert record["tipo"] == "pergunta"
-        {:ok, %{uri: "at://did:plc:alice/place.quintal.feed.prosa/p", cid: "bafy"}}
+        {:ok, %{uri: "at://did:plc:alice/br.blog.quintal.feed.prosa/p", cid: "bafy"}}
       end)
 
       assert {:ok, prosa} = Prosas.prosear(session, "alguém aí lê fraunces?", "pergunta")
@@ -123,7 +123,7 @@ defmodule Quintal.ProsasTest do
   end
 
   describe "apagar/2" do
-    test "apaga do pds e do índice", %{session: session} do
+    test "apaga prosa legada do pds mantendo a coleção original", %{session: session} do
       indexa_identidade()
       uri = "at://did:plc:alice/place.quintal.feed.prosa/abc"
 
@@ -135,6 +135,25 @@ defmodule Quintal.ProsasTest do
         })
 
       expect(PDSMock, :delete_record, fn _session, "place.quintal.feed.prosa", "abc", _opts ->
+        :ok
+      end)
+
+      assert :ok = Prosas.apagar(session, uri)
+      assert Repo.get(Prosa, uri) == nil
+    end
+
+    test "apaga prosa atual do pds na coleção atual", %{session: session} do
+      indexa_identidade()
+      uri = "at://did:plc:alice/br.blog.quintal.feed.prosa/abc"
+
+      {:ok, _} =
+        Prosas.indexar(session.did, %{
+          uri: uri,
+          cid: "bafy",
+          value: %{text: "vai embora", created_at: "2026-08-01T10:00:00Z"}
+        })
+
+      expect(PDSMock, :delete_record, fn _session, "br.blog.quintal.feed.prosa", "abc", _opts ->
         :ok
       end)
 
@@ -175,10 +194,16 @@ defmodule Quintal.ProsasTest do
       assert {:error, :pds_fora_do_ar} = Prosas.apagar(session, uri)
       assert Repo.get(Prosa, uri)
     end
+
+    test "uri de outra coleção não sai de casa", %{session: session} do
+      uri = "at://did:plc:alice/br.blog.quintal.canto.recado/abc"
+
+      assert {:error, :prosa_alheia} = Prosas.apagar(session, uri)
+    end
   end
 
   describe "editar/3" do
-    test "salva o texto novo no pds e reindexa", %{session: session} do
+    test "edita prosa legada no pds mantendo a coleção original", %{session: session} do
       indexa_identidade()
       uri = "at://did:plc:alice/place.quintal.feed.prosa/abc"
 
@@ -198,6 +223,50 @@ defmodule Quintal.ProsasTest do
 
       assert {:ok, prosa} = Prosas.editar(session, uri, "texto novo")
       assert prosa.texto == "texto novo"
+      assert prosa.cid == "bafy2"
+    end
+
+    test "edita prosa legada com markdown emitindo facets legados", %{session: session} do
+      indexa_identidade()
+      uri = "at://did:plc:alice/place.quintal.feed.prosa/abc"
+
+      {:ok, _} =
+        Prosas.indexar(session.did, %{
+          uri: uri,
+          cid: "bafy",
+          value: %{text: "texto velho", created_at: "2026-08-01T10:00:00Z"}
+        })
+
+      expect(PDSMock, :put_record, fn _session, "place.quintal.feed.prosa", "abc", record, _opts ->
+        assert [facet] = record["facets"]
+        assert [%{"$type" => "place.quintal.richtext.facet#bold"}] = facet["features"]
+        {:ok, %{uri: uri, cid: "bafy2"}}
+      end)
+
+      assert {:ok, prosa} = Prosas.editar(session, uri, "**novo** texto")
+      assert prosa.texto == "**novo** texto"
+    end
+
+    test "edita prosa atual no pds na coleção atual", %{session: session} do
+      indexa_identidade()
+      uri = "at://did:plc:alice/br.blog.quintal.feed.prosa/abc"
+
+      {:ok, _} =
+        Prosas.indexar(session.did, %{
+          uri: uri,
+          cid: "bafy",
+          value: %{text: "texto velho", created_at: "2026-08-01T10:00:00Z"}
+        })
+
+      expect(PDSMock, :put_record, fn _session, "br.blog.quintal.feed.prosa", "abc", record, _opts ->
+        assert record["text"] == "**texto** novo"
+        assert [facet] = record["facets"]
+        assert [%{"$type" => "br.blog.quintal.richtext.facet#bold"}] = facet["features"]
+        {:ok, %{uri: uri, cid: "bafy2"}}
+      end)
+
+      assert {:ok, prosa} = Prosas.editar(session, uri, "**texto** novo")
+      assert prosa.texto == "**texto** novo"
       assert prosa.cid == "bafy2"
     end
 
@@ -251,6 +320,12 @@ defmodule Quintal.ProsasTest do
     test "texto em branco falha em casa", %{session: session} do
       uri = "at://did:plc:alice/place.quintal.feed.prosa/abc"
       assert {:error, :texto_vazio} = Prosas.editar(session, uri, "   ")
+    end
+
+    test "uri de outra coleção é prosa alheia", %{session: session} do
+      uri = "at://did:plc:alice/br.blog.quintal.canto.recado/abc"
+
+      assert {:error, :prosa_alheia} = Prosas.editar(session, uri, "texto novo")
     end
   end
 
@@ -346,11 +421,11 @@ defmodule Quintal.ProsasTest do
       blob = %{"$type" => "blob", "ref" => %{"$link" => "bafysom"}, "mimeType" => "audio/webm", "size" => 99}
       audio = %{"audio" => blob}
 
-      expect(PDSMock, :create_record, fn _session, "place.quintal.feed.prosa", record ->
+      expect(PDSMock, :create_record, fn _session, "br.blog.quintal.feed.prosa", record ->
         assert record["tipo"] == "lero"
         assert record["text"] == ""
         assert record["audio"] == audio
-        {:ok, %{uri: "at://did:plc:alice/place.quintal.feed.prosa/som", cid: "bafy"}}
+        {:ok, %{uri: "at://did:plc:alice/br.blog.quintal.feed.prosa/som", cid: "bafy"}}
       end)
 
       assert {:ok, prosa} = Prosas.prosear(session, "", "lero", [], audio)
@@ -480,13 +555,13 @@ defmodule Quintal.ProsasTest do
           value: %{text: "prosa mãe", created_at: "2026-08-01T10:00:00Z"}
         })
 
-      expect(PDSMock, :create_record, fn _session, "place.quintal.feed.prosa", record ->
+      expect(PDSMock, :create_record, fn _session, "br.blog.quintal.feed.prosa", record ->
         assert record["reply"] == %{
                  "root" => %{"uri" => mae_uri, "cid" => "bafy-mae"},
                  "parent" => %{"uri" => mae_uri, "cid" => "bafy-mae"}
                }
 
-        {:ok, %{uri: "at://did:plc:alice/place.quintal.feed.prosa/resp", cid: "bafy-resp"}}
+        {:ok, %{uri: "at://did:plc:alice/br.blog.quintal.feed.prosa/resp", cid: "bafy-resp"}}
       end)
 
       assert {:ok, resposta} = Prosas.responder(session, mae, "concordo demais")
@@ -518,10 +593,10 @@ defmodule Quintal.ProsasTest do
           }
         })
 
-      expect(PDSMock, :create_record, fn _session, _collection, record ->
+      expect(PDSMock, :create_record, fn _session, "br.blog.quintal.feed.prosa", record ->
         assert record["reply"]["root"]["uri"] == raiz.uri
         assert record["reply"]["parent"]["uri"] == mae.uri
-        {:ok, %{uri: "at://did:plc:alice/place.quintal.feed.prosa/neta", cid: "bafy-neta"}}
+        {:ok, %{uri: "at://did:plc:alice/br.blog.quintal.feed.prosa/neta", cid: "bafy-neta"}}
       end)
 
       assert {:ok, neta} = Prosas.responder(session, mae, "fundindo a thread")

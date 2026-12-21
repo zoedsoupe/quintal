@@ -1,13 +1,16 @@
 defmodule Quintal.RichText do
   @moduledoc """
   Deriva facets atproto da fonte markdown de uma prosa (core puro,
-  espec 10.1 + `place.quintal.richtext.facet`).
+  espec 10.1 + `br.blog.quintal.richtext.facet`).
 
   O `text` do record guarda a fonte markdown (legível em qualquer
   client); os facets são metadado derivado, nunca escritos à mão:
-  ênfase vira features `place.quintal.richtext.facet#*`, links e
-  menções viram `app.bsky.richtext.facet#link|#mention`, que todo
-  client atproto já entende.
+  ênfase vira features `br.blog.quintal.richtext.facet#*` (ou a
+  namespace pedida em `:quintal_facet`), links e menções viram
+  `app.bsky.richtext.facet#link|#mention`, que todo client atproto já
+  entende. Conteúdo antigo com facets
+  `place.quintal.richtext.facet#*` continua legível: o schema legado
+  segue publicado.
 
   Os ranges são byte offsets UTF-8 (0-based, fim exclusivo) sobre o
   conteúdo interno do nó: os markers (`**`, crases) ficam de fora.
@@ -21,7 +24,7 @@ defmodule Quintal.RichText do
   alias MDEx.Sourcepos
   alias ProtoRune.Atproto
 
-  @facet "place.quintal.richtext.facet"
+  @facet "br.blog.quintal.richtext.facet"
   @bsky_facet "app.bsky.richtext.facet"
 
   @mdex_opts [extension: [strikethrough: true, autolink: true]]
@@ -35,16 +38,19 @@ defmodule Quintal.RichText do
 
   Opções: `:resolver` (`handle :: String.t() -> {:ok, did} | {:error, _}`),
   usada nas menções; falha de resolução deixa o `@handle` como texto
-  puro, sem facet.
+  puro, sem facet. `:quintal_facet` troca a namespace dos facets de
+  ênfase/código (default `br.blog.quintal.richtext.facet`); para
+  records legados, use `place.quintal.richtext.facet`.
   """
   @spec facets(texto :: String.t(), opts :: keyword()) :: [map()]
   def facets(texto, opts \\ []) when is_binary(texto) do
     resolver = Keyword.get(opts, :resolver, &Atproto.Identity.resolve_handle/1)
+    quintal_facet = Keyword.get(opts, :quintal_facet, @facet)
     doc = MDEx.parse_document!(texto, @mdex_opts)
     offsets = line_offsets(texto)
 
     Enum.sort_by(
-      estilo_facets(doc.nodes, offsets) ++ mention_facets(doc.nodes, offsets, resolver),
+      estilo_facets(doc.nodes, offsets, quintal_facet) ++ mention_facets(doc.nodes, offsets, resolver),
       & &1["index"]["byteStart"]
     )
   end
@@ -53,26 +59,38 @@ defmodule Quintal.RichText do
   # primeiro filho ao fim do último), nunca os markers. Facets de
   # nós aninhados (itálico dentro de negrito) se sobrepõem, e clients
   # que não entendem a sobreposição ignoram a feature desconhecida.
-  defp estilo_facets(nodes, offsets) do
+  defp estilo_facets(nodes, offsets, quintal_facet) do
     nodes
     |> Enum.flat_map(fn
       %MDEx.Strong{} = node ->
-        [facet(node, offsets, %{"$type" => "#{@facet}#bold"}) | estilo_facets(node.nodes, offsets)]
+        [
+          facet(node, offsets, %{"$type" => "#{quintal_facet}#bold"})
+          | estilo_facets(node.nodes, offsets, quintal_facet)
+        ]
 
       %MDEx.Emph{} = node ->
-        [facet(node, offsets, %{"$type" => "#{@facet}#italic"}) | estilo_facets(node.nodes, offsets)]
+        [
+          facet(node, offsets, %{"$type" => "#{quintal_facet}#italic"})
+          | estilo_facets(node.nodes, offsets, quintal_facet)
+        ]
 
       %MDEx.Strikethrough{} = node ->
-        [facet(node, offsets, %{"$type" => "#{@facet}#strike"}) | estilo_facets(node.nodes, offsets)]
+        [
+          facet(node, offsets, %{"$type" => "#{quintal_facet}#strike"})
+          | estilo_facets(node.nodes, offsets, quintal_facet)
+        ]
 
       %MDEx.Code{} = node ->
-        [code_facet(node, offsets)]
+        [code_facet(node, offsets, quintal_facet)]
 
       %MDEx.Link{url: url} = node ->
-        [facet(node, offsets, %{"$type" => "#{@bsky_facet}#link", "uri" => url}) | estilo_facets(node.nodes, offsets)]
+        [
+          facet(node, offsets, %{"$type" => "#{@bsky_facet}#link", "uri" => url})
+          | estilo_facets(node.nodes, offsets, quintal_facet)
+        ]
 
       node ->
-        estilo_facets(filhos(node), offsets)
+        estilo_facets(filhos(node), offsets, quintal_facet)
     end)
     |> Enum.reject(&is_nil/1)
   end
@@ -133,11 +151,11 @@ defmodule Quintal.RichText do
     end
   end
 
-  defp code_facet(%MDEx.Code{sourcepos: sourcepos, num_backticks: n}, offsets) do
+  defp code_facet(%MDEx.Code{sourcepos: sourcepos, num_backticks: n}, offsets, quintal_facet) do
     facet_map(
       byte_start(sourcepos, offsets) + n,
       byte_end(sourcepos, offsets) - n,
-      %{"$type" => "#{@facet}#code"}
+      %{"$type" => "#{quintal_facet}#code"}
     )
   end
 

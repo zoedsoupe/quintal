@@ -61,6 +61,37 @@ defmodule Quintal.IngestaoTest do
     espera(fn -> Repo.aggregate(Prosa, :count) == 1 end)
   end
 
+  test "create, update e delete de prosa atual também indexam e preservam a AT URI", %{
+    ingestao: ingestao
+  } do
+    uri = "at://did:plc:beto/br.blog.quintal.feed.prosa/abc"
+    record = %{"text" => "prosa atual", "createdAt" => "2026-08-02T10:00:00Z"}
+
+    send(
+      ingestao,
+      {:jetstream, commit("did:plc:beto", "br.blog.quintal.feed.prosa", "abc", :create, record)}
+    )
+
+    espera(fn -> Repo.get(Prosa, uri) end)
+    assert Repo.get!(Prosa, uri).texto == "prosa atual"
+
+    atualizado = %{record | "text" => "prosa atual editada"}
+
+    send(
+      ingestao,
+      {:jetstream, commit("did:plc:beto", "br.blog.quintal.feed.prosa", "abc", :update, atualizado, 2)}
+    )
+
+    espera(fn -> Repo.get!(Prosa, uri).texto == "prosa atual editada" end)
+
+    send(
+      ingestao,
+      {:jetstream, commit("did:plc:beto", "br.blog.quintal.feed.prosa", "abc", :delete, nil, 3)}
+    )
+
+    espera(fn -> Repo.get(Prosa, uri) == nil end)
+  end
+
   test "delete de prosa some do índice", %{ingestao: ingestao} do
     uri = "at://did:plc:beto/place.quintal.feed.prosa/abc"
 
@@ -93,6 +124,84 @@ defmodule Quintal.IngestaoTest do
     espera(fn -> Repo.get_by(Follow, uri: uri) == nil end)
   end
 
+  test "follow legado e atual caem no mesmo índice e o atual prevalece", %{ingestao: ingestao} do
+    legado = "at://did:plc:alice/place.quintal.graph.follow/f1"
+    atual = "at://did:plc:alice/br.blog.quintal.graph.follow/f2"
+    record = %{"subject" => "did:plc:beto", "createdAt" => "2026-08-02T10:00:00Z"}
+
+    send(
+      ingestao,
+      {:jetstream, commit("did:plc:alice", "place.quintal.graph.follow", "f1", :create, record)}
+    )
+
+    espera(fn -> Repo.get_by(Follow, uri: legado) end)
+
+    send(
+      ingestao,
+      {:jetstream, commit("did:plc:alice", "br.blog.quintal.graph.follow", "f2", :create, record, 2)}
+    )
+
+    espera(fn -> Repo.get_by(Follow, uri: atual) end)
+
+    assert Repo.get_by(Follow, uri: legado) == nil
+    assert Repo.aggregate(Follow, :count) == 1
+
+    send(
+      ingestao,
+      {:jetstream, commit("did:plc:alice", "br.blog.quintal.graph.follow", "f2", :delete, nil, 3)}
+    )
+
+    espera(fn -> Repo.get_by(Follow, uri: atual) == nil end)
+  end
+
+  test "follow legado atrasado não substitui a URI current já indexada", %{
+    ingestao: ingestao
+  } do
+    legado = "at://did:plc:alice/place.quintal.graph.follow/f1"
+    atual = "at://did:plc:alice/br.blog.quintal.graph.follow/f2"
+
+    send(
+      ingestao,
+      {:jetstream,
+       commit(
+         "did:plc:alice",
+         "br.blog.quintal.graph.follow",
+         "f2",
+         :create,
+         %{"subject" => "did:plc:beto", "createdAt" => "2026-08-02T10:00:00Z"}
+       )}
+    )
+
+    espera(fn -> Repo.get_by(Follow, uri: atual) end)
+
+    send(
+      ingestao,
+      {:jetstream,
+       commit(
+         "did:plc:alice",
+         "place.quintal.graph.follow",
+         "f1",
+         :update,
+         %{"subject" => "did:plc:beto", "createdAt" => "2026-08-03T10:00:00Z"},
+         2
+       )}
+    )
+
+    espera_cursor(ingestao, 2)
+
+    follow = Repo.get_by!(Follow, seguidor_did: "did:plc:alice", seguido_did: "did:plc:beto")
+    assert follow.uri == atual
+    assert Repo.get_by(Follow, uri: legado) == nil
+
+    send(
+      ingestao,
+      {:jetstream, commit("did:plc:alice", "place.quintal.graph.follow", "f1", :delete, nil, 3)}
+    )
+
+    espera_cursor(ingestao, 3)
+    assert Repo.get_by!(Follow, uri: atual)
+  end
+
   test "create e delete de recado mantêm o livro de visitas", %{ingestao: ingestao} do
     uri = "at://did:plc:beto/place.quintal.canto.recado/r1"
     record = %{"subject" => "did:plc:alice", "text" => "oi alice", "createdAt" => "2026-08-02T10:00:00Z"}
@@ -110,6 +219,51 @@ defmodule Quintal.IngestaoTest do
 
     espera(fn -> Repo.get(Recado, uri) == nil end)
     assert Repo.get_by(VisitaEvento, ref_uri: uri) == nil
+  end
+
+  test "recado e depoimento atuais também entram no índice", %{ingestao: ingestao} do
+    recado_uri = "at://did:plc:beto/br.blog.quintal.canto.recado/r1"
+    depoimento_uri = "at://did:plc:beto/br.blog.quintal.canto.depoimento/d1"
+
+    send(
+      ingestao,
+      {:jetstream,
+       commit(
+         "did:plc:beto",
+         "br.blog.quintal.canto.recado",
+         "r1",
+         :create,
+         %{"subject" => "did:plc:alice", "text" => "oi alice", "createdAt" => "2026-08-02T10:00:00Z"}
+       )}
+    )
+
+    send(
+      ingestao,
+      {:jetstream,
+       commit(
+         "did:plc:beto",
+         "br.blog.quintal.canto.depoimento",
+         "d1",
+         :create,
+         %{"subject" => "did:plc:alice", "text" => "otima pessoa", "createdAt" => "2026-08-02T10:00:00Z"},
+         2
+       )}
+    )
+
+    espera(fn -> Repo.get(Recado, recado_uri) && Repo.get(Depoimento, depoimento_uri) end)
+
+    send(
+      ingestao,
+      {:jetstream, commit("did:plc:beto", "br.blog.quintal.canto.recado", "r1", :delete, nil, 3)}
+    )
+
+    send(
+      ingestao,
+      {:jetstream, commit("did:plc:beto", "br.blog.quintal.canto.depoimento", "d1", :delete, nil, 4)}
+    )
+
+    espera(fn -> Repo.get(Recado, recado_uri) == nil end)
+    espera(fn -> Repo.get(Depoimento, depoimento_uri) == nil end)
   end
 
   test "create e delete de depoimento mantêm o índice", %{ingestao: ingestao} do
@@ -132,7 +286,7 @@ defmodule Quintal.IngestaoTest do
     espera(fn -> Repo.get(Depoimento, uri) == nil end)
   end
 
-  test "create e delete de blogroll mantêm o quem eu leio", %{ingestao: ingestao} do
+  test "create legado de blogroll indexa; delete legado é ignorado", %{ingestao: ingestao} do
     record = %{
       "items" => [%{"did" => "did:plc:alice", "note" => "vizinha"}],
       "updatedAt" => "2026-08-02T10:00:00Z"
@@ -149,7 +303,59 @@ defmodule Quintal.IngestaoTest do
       {:jetstream, commit("did:plc:beto", "place.quintal.canto.blogroll", "self", :delete, nil, 2)}
     )
 
+    espera_cursor(ingestao, 2)
+    assert Repo.get(Blogroll, "did:plc:beto")
+  end
+
+  test "blogroll legado e atual indexam; só o delete atual limpa o índice", %{ingestao: ingestao} do
+    record = %{
+      "items" => [%{"did" => "did:plc:alice", "note" => "vizinha"}],
+      "updatedAt" => "2026-08-02T10:00:00Z"
+    }
+
+    send(
+      ingestao,
+      {:jetstream, commit("did:plc:beto", "place.quintal.canto.blogroll", "self", :create, record)}
+    )
+
+    espera(fn -> Repo.get(Blogroll, "did:plc:beto") end)
+
+    send(
+      ingestao,
+      {:jetstream, commit("did:plc:beto", "place.quintal.canto.blogroll", "self", :delete, nil, 2)}
+    )
+
+    espera_cursor(ingestao, 2)
+    assert Repo.get(Blogroll, "did:plc:beto")
+
+    atual = %{
+      "items" => [%{"did" => "did:plc:alice", "note" => "atual"}],
+      "updatedAt" => "2026-08-03T10:00:00Z"
+    }
+
+    send(
+      ingestao,
+      {:jetstream, commit("did:plc:beto", "br.blog.quintal.canto.blogroll", "self", :create, atual, 3)}
+    )
+
+    espera_cursor(ingestao, 3)
+    assert [item] = Blogrolls.get("did:plc:beto").items
+    assert item.note == "atual"
+
+    send(
+      ingestao,
+      {:jetstream, commit("did:plc:beto", "br.blog.quintal.canto.blogroll", "self", :delete, nil, 4)}
+    )
+
     espera(fn -> Repo.get(Blogroll, "did:plc:beto") == nil end)
+
+    send(
+      ingestao,
+      {:jetstream, commit("did:plc:beto", "place.quintal.canto.blogroll", "self", :create, record, 5)}
+    )
+
+    espera_cursor(ingestao, 5)
+    assert Repo.get(Blogroll, "did:plc:beto")
   end
 
   test "create de canto.config arruma o canto; delete é ignorado", %{ingestao: ingestao} do
@@ -167,6 +373,67 @@ defmodule Quintal.IngestaoTest do
 
     espera_cursor(ingestao, 2)
     assert Repo.get(Canto, "did:plc:beto")
+  end
+
+  test "create de canto.config atual também arruma o canto; delete é ignorado", %{
+    ingestao: ingestao
+  } do
+    record = %{"tema" => "gloss", "blocos" => ~w(prosas), "updatedAt" => "2026-08-02T10:00:00Z"}
+
+    send(
+      ingestao,
+      {:jetstream, commit("did:plc:beto", "br.blog.quintal.canto.config", "self", :create, record)}
+    )
+
+    espera(fn -> Repo.get(Canto, "did:plc:beto") end)
+    assert Cantos.get("did:plc:beto").tema == "gloss"
+
+    send(
+      ingestao,
+      {:jetstream, commit("did:plc:beto", "br.blog.quintal.canto.config", "self", :delete, nil, 2)}
+    )
+
+    espera_cursor(ingestao, 2)
+    assert Repo.get(Canto, "did:plc:beto")
+  end
+
+  test "replay legado de singleton não sobrescreve o current já indexado", %{ingestao: ingestao} do
+    config = %{"tema" => "gloss", "blocos" => ~w(prosas), "updatedAt" => "2026-08-02T10:00:00Z"}
+    blogroll = %{"items" => [%{"did" => "did:plc:alice", "note" => "atual"}], "updatedAt" => "2026-08-02T10:00:00Z"}
+
+    send(
+      ingestao,
+      {:jetstream, commit("did:plc:beto", "br.blog.quintal.canto.config", "self", :create, config)}
+    )
+
+    send(
+      ingestao,
+      {:jetstream, commit("did:plc:beto", "br.blog.quintal.canto.blogroll", "self", :create, blogroll, 2)}
+    )
+
+    legado_config = %{"tema" => "madrugada", "blocos" => ~w(recados), "updatedAt" => "2026-08-03T10:00:00Z"}
+
+    legado_blogroll = %{
+      "items" => [%{"did" => "did:plc:alice", "note" => "legado"}],
+      "updatedAt" => "2026-08-03T10:00:00Z"
+    }
+
+    send(
+      ingestao,
+      {:jetstream, commit("did:plc:beto", "place.quintal.canto.config", "self", :update, legado_config, 3)}
+    )
+
+    send(
+      ingestao,
+      {:jetstream, commit("did:plc:beto", "place.quintal.canto.blogroll", "self", :update, legado_blogroll, 4)}
+    )
+
+    espera_cursor(ingestao, 4)
+
+    assert Cantos.get("did:plc:beto").tema == "gloss"
+    assert Cantos.get("did:plc:beto").blocos == ["prosas"]
+    assert [item] = Blogrolls.get("did:plc:beto").items
+    assert item.note == "atual"
   end
 
   test "commit fora do place.quintal.* é ignorado", %{ingestao: ingestao} do

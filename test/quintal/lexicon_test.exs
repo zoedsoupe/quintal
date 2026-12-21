@@ -145,6 +145,53 @@ defmodule Quintal.LexiconTest do
     end
   end
 
+  describe "namespace atual e legado" do
+    test "as seis coleções de record validam nos dois namespaces" do
+      records = [
+        {"feed.prosa", @prosa},
+        {"graph.follow", %{"subject" => "did:plc:vizinha", "createdAt" => "2026-08-18T12:00:00.000Z"}},
+        {"canto.recado", @recado},
+        {"canto.depoimento",
+         %{
+           "subject" => "did:plc:vizinha",
+           "text" => "que quintal bonito",
+           "createdAt" => "2026-08-18T12:00:00.000Z"
+         }},
+        {"canto.blogroll", %{"items" => [], "updatedAt" => "2026-08-18T12:00:00.000Z"}},
+        {"canto.config", %{"tema" => "papel", "blocos" => [], "updatedAt" => "2026-08-18T12:00:00.000Z"}}
+      ]
+
+      for {suffix, record} <- records do
+        assert :ok = Lexicon.validate("br.blog.quintal." <> suffix, record)
+        assert :ok = Lexicon.validate("place.quintal." <> suffix, record)
+      end
+    end
+
+    test "schema atual aplica as mesmas regras de obrigatórios" do
+      assert {:error, errors} =
+               Lexicon.validate("br.blog.quintal.feed.prosa", %{"tipo" => "nota"})
+
+      assert "$: missing required field \"text\"" in errors
+      assert "$: missing required field \"createdAt\"" in errors
+    end
+
+    test "facets atuais e bsky passam na union do schema atual" do
+      facets = [
+        %{
+          "index" => %{"byteStart" => 2, "byteEnd" => 6},
+          "features" => [%{"$type" => "br.blog.quintal.richtext.facet#bold"}]
+        },
+        %{
+          "index" => %{"byteStart" => 10, "byteEnd" => 15},
+          "features" => [%{"$type" => "app.bsky.richtext.facet#link", "uri" => "https://exemplo.co"}]
+        }
+      ]
+
+      prosa = Map.put(@prosa, "facets", facets)
+      assert :ok = Lexicon.validate("br.blog.quintal.feed.prosa", prosa)
+    end
+  end
+
   test "coleção sem lexicon local é erro" do
     assert {:error, ["unknown lexicon: app.bsky.feed.post"]} =
              Lexicon.validate("app.bsky.feed.post", %{})

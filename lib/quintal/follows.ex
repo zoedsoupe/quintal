@@ -2,7 +2,7 @@ defmodule Quintal.Follows do
   @moduledoc """
   Seguir e ler (spec 5.1, feature 2; marco m2).
 
-  `seguir/2` escreve o record `place.quintal.graph.follow` no repo da
+  `seguir/2` escreve o record `br.blog.quintal.graph.follow` no repo da
   pessoa e indexa otimista; o eco do firehose chega como o mesmo evento,
   então a indexação é upsert por `(seguidor, seguido)` (`indexar/2`,
   compartilhado com `Quintal.Ingestao` e o backfill do
@@ -17,14 +17,13 @@ defmodule Quintal.Follows do
   import Quintal.Record, only: [campo: 2, parse_datetime: 1]
 
   alias Quintal.Cantos
+  alias Quintal.Collections
   alias Quintal.Follow
   alias Quintal.Identidade
   alias Quintal.Repo
   alias Quintal.Visitas
 
   require Logger
-
-  @follow "place.quintal.graph.follow"
 
   @doc """
   Segue um canto: escreve o follow no pds da pessoa e indexa otimista.
@@ -42,7 +41,8 @@ defmodule Quintal.Follows do
          :ok <- recusa_auto_follow(session.did, seguido.did) do
       record = %{"subject" => seguido.did, "createdAt" => DateTime.to_iso8601(DateTime.utc_now())}
 
-      with {:ok, %{uri: uri, cid: _cid}} <- pds().create_record(session, @follow, record) do
+      with {:ok, %{uri: uri, cid: _cid}} <-
+             pds().create_record(session, Collections.current(:follow), record) do
         indexar(session.did, %{uri: uri, value: record})
       end
     end
@@ -55,10 +55,11 @@ defmodule Quintal.Follows do
   `{:error, :follow_alheio}` e nada sai de casa.
   """
   @spec deixar_de_seguir(Quintal.PDS.session(), uri :: String.t()) :: :ok | {:error, term()}
-  def deixar_de_seguir(session, "at://" <> rest = uri) do
-    with [did, @follow, rkey] <- String.split(rest, "/"),
+  def deixar_de_seguir(session, uri) when is_binary(uri) do
+    with {:ok, did, collection, rkey} <- Collections.parse_uri(uri),
          true <- did == session.did,
-         :ok <- pds().delete_record(session, @follow, rkey, []) do
+         {:ok, :follow} <- Collections.kind(collection),
+         :ok <- pds().delete_record(session, collection, rkey, []) do
       desindexar(uri)
     else
       {:error, _do_pds} = error -> error
@@ -121,6 +122,24 @@ defmodule Quintal.Follows do
       created_at: parse_datetime(campo(value, :created_at) || campo(value, :createdAt))
     }
 
+    # O índice tem uma linha só por (seguidor, seguido). Um replay
+    # legado atrasado não pode trocar a URI atual: o delete da UI usa a
+    # URI que está no índice e precisa continuar removendo a linha certa.
+    case Repo.get_by(Follow, seguidor_did: attrs.seguidor_did, seguido_did: attrs.seguido_did) do
+      %Follow{uri: existente} = follow ->
+        if legado?(uri) and atual?(existente), do: {:ok, follow}, else: gravar(attrs)
+
+      nil ->
+        gravar(attrs)
+    end
+  end
+
+  def indexar(_seguidor_did, record) do
+    Logger.warning("[#{__MODULE__}] record inesperado na indexação: #{inspect(record)}")
+    {:error, :record_inesperado}
+  end
+
+  defp gravar(attrs) do
     %Follow{}
     |> Follow.changeset(attrs)
     |> Repo.insert(
@@ -135,14 +154,10 @@ defmodule Quintal.Follows do
         {:ok, follow}
 
       {:error, changeset} ->
-        Logger.warning("[#{__MODULE__}] follow #{uri} fora do índice: #{inspect(changeset.errors)}")
+        Logger.warning("[#{__MODULE__}] follow #{attrs.uri} fora do índice: #{inspect(changeset.errors)}")
+
         {:error, changeset}
     end
-  end
-
-  def indexar(_seguidor_did, record) do
-    Logger.warning("[#{__MODULE__}] record inesperado na indexação: #{inspect(record)}")
-    {:error, :record_inesperado}
   end
 
   @doc "Remove um follow do índice (delete vindo da firehose ou da interface)."
@@ -154,6 +169,23 @@ defmodule Quintal.Follows do
 
   defp recusa_auto_follow(did, did), do: {:error, :auto_follow}
   defp recusa_auto_follow(_eu, _outro), do: :ok
+
+  defp legado?(uri), do: colecao(uri) == :legacy
+  defp atual?(uri), do: colecao(uri) == :current
+
+  defp colecao(uri) do
+    case Collections.parse_uri(uri) do
+      {:ok, _did, collection, _rkey} ->
+        cond do
+          collection == Collections.current(:follow) -> :current
+          collection == Collections.legacy(:follow) -> :legacy
+          true -> :outra
+        end
+
+      :error ->
+        :outra
+    end
+  end
 
   defp pds, do: Quintal.PDS.impl()
 end

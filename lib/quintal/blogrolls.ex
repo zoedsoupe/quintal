@@ -3,7 +3,7 @@ defmodule Quintal.Blogrolls do
   As cumadis, o "quem eu leio" (spec 5.1, features 2 e 6; marco m3):
   lista curada e pública de cantos, descoberta como ato de amor público.
 
-  `atualizar/2` escreve o record único `place.quintal.canto.blogroll`
+  `atualizar/2` escreve o record único `br.blog.quintal.canto.blogroll`
   (`literal:self`, spec 10.4) no pds da pessoa e indexa otimista;
   `indexar/2` é o upsert por `dono_did` compartilhado com
   `Quintal.Ingestao` e o backfill do `Quintal.Bootstrap`.
@@ -13,12 +13,11 @@ defmodule Quintal.Blogrolls do
   import Quintal.Record, only: [campo: 2, parse_datetime: 1]
 
   alias Quintal.Blogroll
+  alias Quintal.Collections
   alias Quintal.Identidade
   alias Quintal.Repo
 
   require Logger
-
-  @blogroll "place.quintal.canto.blogroll"
 
   @doc """
   Substitui o blogroll inteiro: escreve o record no pds e indexa
@@ -37,7 +36,8 @@ defmodule Quintal.Blogrolls do
     with :ok <- cantos_conhecidos(normalizados) do
       record = %{"items" => normalizados, "updatedAt" => DateTime.to_iso8601(DateTime.utc_now())}
 
-      with {:ok, %{uri: _uri, cid: _cid}} <- pds().put_record(session, @blogroll, "self", record, []) do
+      with {:ok, %{uri: _uri, cid: _cid}} <-
+             pds().put_record(session, Collections.current(:blogroll), "self", record, []) do
         indexar(session.did, %{value: record})
       end
     end

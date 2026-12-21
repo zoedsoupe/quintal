@@ -31,6 +31,7 @@ defmodule QuintalWeb.ProsaLive do
   import QuintalWeb.ProsearForm, only: [limpa_links: 1, audio_do_anexo: 1, permitir_anexos: 1, erro: 1]
 
   alias Quintal.Cantos
+  alias Quintal.Collections
   alias Quintal.Follows
   alias Quintal.Identidade
   alias Quintal.Prosa
@@ -40,8 +41,6 @@ defmodule QuintalWeb.ProsaLive do
   alias QuintalWeb.Markdown
 
   require Logger
-
-  @prosa "place.quintal.feed.prosa"
 
   @impl true
   def mount(%{"handle" => handle, "rkey" => rkey}, _session, socket) do
@@ -134,11 +133,19 @@ defmodule QuintalWeb.ProsaLive do
 
   defp buscar_prosa(handle, rkey) do
     with %Identidade{did: did} <- Repo.one(from i in Identidade, where: i.handle == ^handle),
-         %Prosa{} = prosa <- Repo.get(Prosa, "at://#{did}/#{@prosa}/#{rkey}") do
+         %Prosa{} = prosa <- buscar_prosa_por_rkey(did, rkey) do
       Repo.preload(prosa, [:autor, :imagens])
     else
       _nao_achou -> nil
     end
+  end
+
+  defp buscar_prosa_por_rkey(did, rkey) do
+    :prosa
+    |> Collections.all()
+    |> Enum.reverse()
+    |> Enum.map(&"at://#{did}/#{&1}/#{rkey}")
+    |> Enum.find_value(&Repo.get(Prosa, &1))
   end
 
   defp canto_pelo_handle(handle) do

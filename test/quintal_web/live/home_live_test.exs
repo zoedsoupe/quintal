@@ -76,8 +76,8 @@ defmodule QuintalWeb.HomeLiveTest do
       atualizado_em: DateTime.utc_now()
     })
 
-    stub(Quintal.PDS.Mock, :create_record, fn _session, "place.quintal.feed.prosa", _record ->
-      {:ok, %{uri: "at://did:plc:alice/place.quintal.feed.prosa/abc", cid: "bafy1"}}
+    stub(Quintal.PDS.Mock, :create_record, fn _session, "br.blog.quintal.feed.prosa", _record ->
+      {:ok, %{uri: "at://did:plc:alice/br.blog.quintal.feed.prosa/abc", cid: "bafy1"}}
     end)
 
     {:ok, view, _html} = live(loga_como_alice(conn), "/inicio")

@@ -46,12 +46,12 @@ defmodule Quintal.DepoimentosTest do
 
   describe "deixar/3" do
     test "escreve o depoimento no pds e indexa otimista, pendente de aceite", %{session: session} do
-      expect(PDSMock, :create_record, fn _session, "place.quintal.canto.depoimento", record ->
+      expect(PDSMock, :create_record, fn _session, "br.blog.quintal.canto.depoimento", record ->
         assert record["subject"] == "did:plc:beto"
         assert record["text"] == "melhor pessoa dev que conheço"
         assert {:ok, _, _} = DateTime.from_iso8601(record["createdAt"])
 
-        {:ok, %{uri: "at://did:plc:alice/place.quintal.canto.depoimento/d1", cid: "bafy"}}
+        {:ok, %{uri: "at://did:plc:alice/br.blog.quintal.canto.depoimento/d1", cid: "bafy"}}
       end)
 
       assert {:ok, depoimento} = Depoimentos.deixar(session, "beto.bsky.social", "melhor pessoa dev que conheço")
@@ -90,7 +90,7 @@ defmodule Quintal.DepoimentosTest do
   end
 
   describe "aceitar/2 e deixar_quieto/2" do
-    test "dono do canto aceita e o depoimento aparece", %{session: session} do
+    test "dono do canto aceita um depoimento legado e ele aparece", %{session: session} do
       uri = "at://did:plc:beto/place.quintal.canto.depoimento/d1"
       {:ok, _} = indexa_depoimento(uri)
 
@@ -101,6 +101,17 @@ defmodule Quintal.DepoimentosTest do
       assert aparece.uri == uri
       assert aparece.autor.handle == "beto.bsky.social"
       assert Depoimentos.pendentes("did:plc:alice") == []
+    end
+
+    test "dono do canto aceita um depoimento atual e ele aparece", %{session: session} do
+      uri = "at://did:plc:beto/br.blog.quintal.canto.depoimento/d1"
+      {:ok, _} = indexa_depoimento(uri)
+
+      assert {:ok, aceito} = Depoimentos.aceitar(session, uri)
+      assert aceito.aceito == true
+
+      assert [aparece] = Depoimentos.aceitos("did:plc:alice")
+      assert aparece.uri == uri
     end
 
     test "dono do canto deixa quieto e o depoimento some das duas listas", %{session: session} do

@@ -39,7 +39,7 @@ defmodule Quintal.BlogrollsTest do
 
   describe "atualizar/2" do
     test "escreve o record no pds e indexa otimista", %{session: session} do
-      expect(PDSMock, :put_record, fn _session, "place.quintal.canto.blogroll", "self", record, _opts ->
+      expect(PDSMock, :put_record, fn _session, "br.blog.quintal.canto.blogroll", "self", record, _opts ->
         assert record["items"] == [
                  %{"did" => "did:plc:beto", "note" => "elixir e quintal"},
                  %{"did" => "did:plc:carol"}
@@ -47,7 +47,7 @@ defmodule Quintal.BlogrollsTest do
 
         assert {:ok, _, _} = DateTime.from_iso8601(record["updatedAt"])
 
-        {:ok, %{uri: "at://did:plc:alice/place.quintal.canto.blogroll/self", cid: "bafy"}}
+        {:ok, %{uri: "at://did:plc:alice/br.blog.quintal.canto.blogroll/self", cid: "bafy"}}
       end)
 
       assert {:ok, blogroll} =
@@ -88,7 +88,7 @@ defmodule Quintal.BlogrollsTest do
 
     test "volta com a identidade do dono", %{session: session} do
       stub(PDSMock, :put_record, fn _session, _collection, _rkey, _record, _opts ->
-        {:ok, %{uri: "at://did:plc:alice/place.quintal.canto.blogroll/self", cid: "bafy"}}
+        {:ok, %{uri: "at://did:plc:alice/br.blog.quintal.canto.blogroll/self", cid: "bafy"}}
       end)
 
       {:ok, _} = Blogrolls.atualizar(session, [%{did: "did:plc:beto"}])

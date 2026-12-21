@@ -3,7 +3,7 @@ defmodule Quintal.Recados do
   O livro de visitas (spec 5.1, feature 5; marco m3): qualquer pessoa
   pode deixar recado em qualquer canto.
 
-  `deixar/3` escreve o record `place.quintal.canto.recado` no repo de
+  `deixar/3` escreve o record `br.blog.quintal.canto.recado` no repo de
   quem escreve e indexa otimista; o eco do firehose chega como o mesmo
   evento, então a indexação é upsert por `uri` (`indexar/2`,
   compartilhado com `Quintal.Ingestao` e o backfill do
@@ -17,6 +17,7 @@ defmodule Quintal.Recados do
   import Ecto.Query
   import Quintal.Record, only: [campo: 2, parse_datetime: 1]
 
+  alias Quintal.Collections
   alias Quintal.Identidade
   alias Quintal.Recado
   alias Quintal.Repo
@@ -24,8 +25,6 @@ defmodule Quintal.Recados do
   alias Quintal.Visitas
 
   require Logger
-
-  @recado "place.quintal.canto.recado"
 
   @doc """
   Deixa um recado num canto: escreve o record no pds de quem escreve e
@@ -48,7 +47,8 @@ defmodule Quintal.Recados do
         "createdAt" => DateTime.to_iso8601(DateTime.utc_now())
       }
 
-      with {:ok, %{uri: uri, cid: _cid}} <- pds().create_record(session, @recado, record) do
+      with {:ok, %{uri: uri, cid: _cid}} <-
+             pds().create_record(session, Collections.current(:recado), record) do
         indexar(session.did, %{uri: uri, value: record})
       end
     end

@@ -46,12 +46,12 @@ defmodule Quintal.RecadosTest do
 
   describe "deixar/3" do
     test "escreve o recado no pds e indexa otimista", %{session: session} do
-      expect(PDSMock, :create_record, fn _session, "place.quintal.canto.recado", record ->
+      expect(PDSMock, :create_record, fn _session, "br.blog.quintal.canto.recado", record ->
         assert record["subject"] == "did:plc:beto"
         assert record["text"] == "adorei seu canto"
         assert {:ok, _, _} = DateTime.from_iso8601(record["createdAt"])
 
-        {:ok, %{uri: "at://did:plc:alice/place.quintal.canto.recado/r1", cid: "bafy"}}
+        {:ok, %{uri: "at://did:plc:alice/br.blog.quintal.canto.recado/r1", cid: "bafy"}}
       end)
 
       assert {:ok, recado} = Recados.deixar(session, "beto.bsky.social", "adorei seu canto")
@@ -91,8 +91,19 @@ defmodule Quintal.RecadosTest do
   end
 
   describe "ocultar/2 e mostrar/2" do
-    test "dono do canto oculta e mostra de volta", %{session: session} do
+    test "dono do canto oculta e mostra um recado legado de volta", %{session: session} do
       uri = "at://did:plc:beto/place.quintal.canto.recado/r1"
+      {:ok, _} = indexa_recado(uri)
+
+      assert {:ok, oculto} = Recados.ocultar(session, uri)
+      assert oculto.oculto == true
+
+      assert {:ok, visivel} = Recados.mostrar(session, uri)
+      assert visivel.oculto == false
+    end
+
+    test "dono do canto oculta e mostra um recado atual de volta", %{session: session} do
+      uri = "at://did:plc:beto/br.blog.quintal.canto.recado/r1"
       {:ok, _} = indexa_recado(uri)
 
       assert {:ok, oculto} = Recados.ocultar(session, uri)

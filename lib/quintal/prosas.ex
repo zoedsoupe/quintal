@@ -18,14 +18,13 @@ defmodule Quintal.Prosas do
   import Ecto.Query
   import Quintal.Record, only: [campo: 2, parse_datetime: 1]
 
+  alias Quintal.Collections
   alias Quintal.Prosa
   alias Quintal.Repo
   alias Quintal.RichText
   alias Quintal.Visitas
 
   require Logger
-
-  @prosa "place.quintal.feed.prosa"
 
   @tipos ~w(nota pergunta cronica ensaio lero)
 
@@ -112,7 +111,8 @@ defmodule Quintal.Prosas do
   defp publicar(session, texto, tipo, reply, imagens, audio) do
     record = record_novo(texto, tipo, reply, imagens, audio)
 
-    with {:ok, %{uri: uri, cid: cid}} <- pds().create_record(session, @prosa, record) do
+    with {:ok, %{uri: uri, cid: cid}} <-
+           pds().create_record(session, Collections.current(:prosa), record) do
       indexar(session.did, %{uri: uri, cid: cid, value: record})
     end
   end
@@ -146,16 +146,17 @@ defmodule Quintal.Prosas do
   """
   @spec editar(Quintal.PDS.session(), uri :: String.t(), texto :: String.t()) ::
           {:ok, Prosa.t()} | {:error, :texto_vazio | :prosa_alheia | :mae_fora_do_indice | term()}
-  def editar(session, "at://" <> rest = uri, texto) when is_binary(texto) do
+  def editar(session, uri, texto) when is_binary(uri) and is_binary(texto) do
     if String.trim(texto) == "" do
       {:error, :texto_vazio}
     else
-      with [did, @prosa, rkey] <- String.split(rest, "/"),
+      with {:ok, did, collection, rkey} <- Collections.parse_uri(uri),
            true <- did == session.did,
+           {:ok, :prosa} <- Collections.kind(collection),
            %Prosa{} = prosa <- Repo.get(Prosa, uri),
            prosa = Repo.preload(prosa, :imagens),
-           {:ok, record} <- record_lexicon(prosa, texto),
-           {:ok, %{uri: uri, cid: cid}} <- pds().put_record(session, @prosa, rkey, record, []) do
+           {:ok, record} <- record_lexicon(prosa, texto, collection),
+           {:ok, %{uri: uri, cid: cid}} <- pds().put_record(session, collection, rkey, record, []) do
         indexar(session.did, %{uri: uri, cid: cid, value: record})
       else
         {:error, _reason} = error -> error
@@ -169,14 +170,14 @@ defmodule Quintal.Prosas do
   # Reconstrói o record no formato do lexicon a partir do índice, com o
   # texto novo. O blob da imagem já mora normalizado no índice (chaves
   # string, cortesia do ProsearForm.blob_lexicon/1 e da firehose crua).
-  defp record_lexicon(%Prosa{} = prosa, texto) do
+  defp record_lexicon(%Prosa{} = prosa, texto, collection) do
     with {:ok, reply} <- reply_lexicon(prosa) do
       record =
         %{"text" => texto, "createdAt" => DateTime.to_iso8601(prosa.created_at)}
         |> put_se_houver("tipo", prosa.tipo)
         |> put_se_houver("langs", prosa.langs)
         |> put_se_houver("reply", reply)
-        |> put_se_houver("facets", facets_lexicon(texto))
+        |> put_se_houver("facets", facets_lexicon(texto, collection))
         |> put_se_houver("images", imagens_lexicon(prosa.imagens))
         |> put_se_houver("audio", audio_lexicon(prosa))
 
@@ -187,8 +188,13 @@ defmodule Quintal.Prosas do
   defp put_se_houver(record, _chave, valor) when valor in [nil, []], do: record
   defp put_se_houver(record, chave, valor), do: Map.put(record, chave, valor)
 
-  defp facets_lexicon(texto) do
-    case RichText.facets(texto) do
+  defp facets_lexicon(texto, collection) do
+    opts =
+      if collection == Collections.legacy(:prosa),
+        do: [quintal_facet: "place.quintal.richtext.facet"],
+        else: []
+
+    case RichText.facets(texto, opts) do
       [] -> nil
       facets -> facets
     end
@@ -226,11 +232,12 @@ defmodule Quintal.Prosas do
   `{:error, :prosa_alheia}` e nada sai de casa.
   """
   @spec apagar(Quintal.PDS.session(), uri :: String.t()) :: :ok | {:error, term()}
-  def apagar(session, "at://" <> rest = uri) do
-    with [did, @prosa, rkey] <- String.split(rest, "/"),
+  def apagar(session, uri) when is_binary(uri) do
+    with {:ok, did, collection, rkey} <- Collections.parse_uri(uri),
          true <- did == session.did,
+         {:ok, :prosa} <- Collections.kind(collection),
          %Prosa{} = prosa <- Repo.get(Prosa, uri),
-         :ok <- pds().delete_record(session, @prosa, rkey, []) do
+         :ok <- pds().delete_record(session, collection, rkey, []) do
       case Repo.delete(prosa) do
         {:ok, _prosa} -> :ok
         {:error, changeset} -> {:error, changeset}

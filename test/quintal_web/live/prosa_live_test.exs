@@ -24,7 +24,7 @@ defmodule QuintalWeb.ProsaLiveTest do
     init_test_session(conn, %{quintal_did: "did:plc:alice"})
   end
 
-  test "a resposta inline renderiza uma única régua markdown", %{conn: conn} do
+  test "abre uma prosa legada pela url antiga sem coleção", %{conn: conn} do
     Quintal.Repo.insert!(%Quintal.Identidade{
       did: "did:plc:beto",
       handle: "beto.bsky.social",
@@ -41,6 +41,28 @@ defmodule QuintalWeb.ProsaLiveTest do
 
     {:ok, _view, html} = live(loga_como_alice(conn), "/canto/beto.bsky.social/prosa/b1")
 
+    assert html =~ "bom dia do beto"
+    assert length(Regex.scan(~r/class="md-ferramentas"/, html)) == 1
+  end
+
+  test "abre uma prosa atual pela mesma url sem coleção", %{conn: conn} do
+    Quintal.Repo.insert!(%Quintal.Identidade{
+      did: "did:plc:beto",
+      handle: "beto.bsky.social",
+      pds_url: "https://pds.example",
+      atualizado_em: DateTime.utc_now()
+    })
+
+    {:ok, _prosa} =
+      Quintal.Prosas.indexar("did:plc:beto", %{
+        uri: "at://did:plc:beto/br.blog.quintal.feed.prosa/b2",
+        cid: "bafy",
+        value: %{text: "bom dia novo do beto", created_at: "2026-08-02T10:00:00Z"}
+      })
+
+    {:ok, _view, html} = live(loga_como_alice(conn), "/canto/beto.bsky.social/prosa/b2")
+
+    assert html =~ "bom dia novo do beto"
     assert length(Regex.scan(~r/class="md-ferramentas"/, html)) == 1
   end
 end

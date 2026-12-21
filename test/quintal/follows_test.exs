@@ -38,24 +38,24 @@ defmodule Quintal.FollowsTest do
 
   describe "seguir/2" do
     test "escreve o follow no pds e indexa otimista", %{session: session} do
-      expect(PDSMock, :create_record, fn _session, "place.quintal.graph.follow", record ->
+      expect(PDSMock, :create_record, fn _session, "br.blog.quintal.graph.follow", record ->
         assert record["subject"] == "did:plc:beto"
         assert {:ok, _, _} = DateTime.from_iso8601(record["createdAt"])
 
-        {:ok, %{uri: "at://did:plc:alice/place.quintal.graph.follow/f1", cid: "bafy"}}
+        {:ok, %{uri: "at://did:plc:alice/br.blog.quintal.graph.follow/f1", cid: "bafy"}}
       end)
 
       assert {:ok, follow} = Follows.seguir(session, "beto.bsky.social")
 
       assert follow.seguidor_did == "did:plc:alice"
       assert follow.seguido_did == "did:plc:beto"
-      assert follow.uri == "at://did:plc:alice/place.quintal.graph.follow/f1"
+      assert follow.uri == "at://did:plc:alice/br.blog.quintal.graph.follow/f1"
       assert Repo.get_by(Follow, uri: follow.uri)
     end
 
     test "aceita did como identificador", %{session: session} do
       stub(PDSMock, :create_record, fn _session, _collection, _record ->
-        {:ok, %{uri: "at://did:plc:alice/place.quintal.graph.follow/f2", cid: "bafy"}}
+        {:ok, %{uri: "at://did:plc:alice/br.blog.quintal.graph.follow/f2", cid: "bafy"}}
       end)
 
       assert {:ok, follow} = Follows.seguir(session, "did:plc:beto")
@@ -83,7 +83,7 @@ defmodule Quintal.FollowsTest do
   end
 
   describe "deixar_de_seguir/2" do
-    test "apaga do pds e do índice", %{session: session} do
+    test "apaga follow legado do pds mantendo a coleção original", %{session: session} do
       uri = "at://did:plc:alice/place.quintal.graph.follow/f1"
 
       {:ok, _} =
@@ -98,6 +98,29 @@ defmodule Quintal.FollowsTest do
 
       assert :ok = Follows.deixar_de_seguir(session, uri)
       assert Repo.aggregate(Follow, :count) == 0
+    end
+
+    test "apaga follow atual do pds na coleção atual", %{session: session} do
+      uri = "at://did:plc:alice/br.blog.quintal.graph.follow/f1"
+
+      {:ok, _} =
+        Follows.indexar("did:plc:alice", %{
+          uri: uri,
+          value: %{subject: "did:plc:beto", created_at: "2026-08-01T10:00:00Z"}
+        })
+
+      expect(PDSMock, :delete_record, fn _session, "br.blog.quintal.graph.follow", "f1", _opts ->
+        :ok
+      end)
+
+      assert :ok = Follows.deixar_de_seguir(session, uri)
+      assert Repo.aggregate(Follow, :count) == 0
+    end
+
+    test "uri de outra coleção não sai de casa", %{session: session} do
+      uri = "at://did:plc:alice/br.blog.quintal.feed.prosa/f1"
+
+      assert {:error, :follow_alheio} = Follows.deixar_de_seguir(session, uri)
     end
 
     test "follow alheio não sai de casa", %{session: session} do
@@ -174,6 +197,47 @@ defmodule Quintal.FollowsTest do
       assert {:ok, _} = Follows.indexar("did:plc:alice", record)
 
       assert Repo.aggregate(Follow, :count) == 1
+    end
+
+    test "replay legado atrasado não troca a URI atual do follow", %{session: session} do
+      atual = "at://did:plc:alice/br.blog.quintal.graph.follow/f2"
+      legado = "at://did:plc:alice/place.quintal.graph.follow/f1"
+
+      {:ok, _} =
+        Follows.indexar("did:plc:alice", %{
+          uri: atual,
+          value: %{"subject" => "did:plc:beto", "createdAt" => "2026-08-02T10:00:00Z"}
+        })
+
+      assert {:ok, follow} =
+               Follows.indexar("did:plc:alice", %{
+                 uri: legado,
+                 value: %{"subject" => "did:plc:beto", "createdAt" => "2026-08-01T10:00:00Z"}
+               })
+
+      assert follow.uri == atual
+      assert Repo.get_by(Follow, uri: atual)
+      refute Repo.get_by(Follow, uri: legado)
+
+      expect(PDSMock, :delete_record, fn _session, "br.blog.quintal.graph.follow", "f2", _opts ->
+        :ok
+      end)
+
+      assert :ok = Follows.deixar_de_seguir(session, atual)
+      assert Repo.aggregate(Follow, :count) == 0
+    end
+
+    test "legado continua visível quando ainda não existe linha atual" do
+      legado = "at://did:plc:alice/place.quintal.graph.follow/f1"
+
+      assert {:ok, follow} =
+               Follows.indexar("did:plc:alice", %{
+                 uri: legado,
+                 value: %{"subject" => "did:plc:beto", "createdAt" => "2026-08-01T10:00:00Z"}
+               })
+
+      assert follow.uri == legado
+      assert Repo.get_by(Follow, uri: legado)
     end
 
     test "desindexar remove pelo uri guardado" do

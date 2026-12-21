@@ -10,6 +10,13 @@ defmodule Quintal.Bootstrap do
   pessoa escolheu, e um default escrito pelo bootstrap correria contra
   essa primeira escrita.
 
+  O backfill cobre as coleções legadas (`place.quintal.*`) e as atuais
+  (`br.blog.quintal.*`), sempre legada primeiro e atual por último. Os
+  records não são copiados nem apagados: cada AT URI original é
+  indexada como veio do pds. Nos singletons (canto.config e blogroll) e
+  nos follows (únicos por seguidor/seguido), a versão atual sobrescreve
+  a legada no índice.
+
   Tudo idempotente: roda a cada login, não só no primeiro. Falha aqui
   nunca derruba o login. roda numa Task supervisionada fora do request.
 
@@ -19,6 +26,7 @@ defmodule Quintal.Bootstrap do
 
   alias Quintal.Blogrolls
   alias Quintal.Cantos
+  alias Quintal.Collections
   alias Quintal.Depoimentos
   alias Quintal.Follows
   alias Quintal.Identidade
@@ -28,24 +36,17 @@ defmodule Quintal.Bootstrap do
 
   require Logger
 
-  @canto_config "place.quintal.canto.config"
-  @follow "place.quintal.graph.follow"
-  @prosa "place.quintal.feed.prosa"
-  @recado "place.quintal.canto.recado"
-  @depoimento "place.quintal.canto.depoimento"
-  @blogroll "place.quintal.canto.blogroll"
-
-  @doc "Indexa a identidade e faz o backfill das prosas, follows, recados, depoimentos, canto.config e blogroll."
+  @doc """
+  Indexa a identidade e faz o backfill das prosas, follows, recados,
+  depoimentos, canto.config e blogroll nas coleções legada e atual.
+  """
   @spec run(Quintal.PDS.session()) :: :ok
   def run(session) do
-    with :ok <- indexar_identidade(session),
-         :ok <- indexa_canto_config(session) do
-      backfill(session, @prosa, &Prosas.indexar/2)
-      backfill(session, @follow, &Follows.indexar/2)
-      backfill(session, @recado, &Recados.indexar/2)
-      backfill(session, @depoimento, &Depoimentos.indexar/2)
-      backfill_blogroll(session)
-    else
+    case indexar_identidade(session) do
+      :ok ->
+        backfill_singletons(session)
+        backfill_records(session)
+
       {:error, reason} ->
         Logger.warning("[#{__MODULE__}] bootstrap de #{session.did} falhou: #{inspect(reason)}")
     end
@@ -79,32 +80,53 @@ defmodule Quintal.Bootstrap do
     end
   end
 
-  # só leitura: config existente (escrita em outro cliente, ou antes de
-  # uma reinstalação) volta pro índice; ausente não é erro nem vira
-  # escrita, o record nasce na primeira arrumação
-  defp indexa_canto_config(session) do
-    case pds().get_record(session, session.did, @canto_config, "self") do
-      {:ok, record} -> index_singleton(session.did, record, &Cantos.indexar/2)
-      {:error, _ausente} -> :ok
+  # Legada primeiro, atual por último: o upsert dos singletons e dos
+  # follows fica com a versão atual quando as duas coleções existem.
+  defp backfill_singletons(session) do
+    for collection <- Collections.all(:canto_config) do
+      index_singleton(session, collection, &Cantos.indexar/2)
     end
+
+    for collection <- Collections.all(:blogroll) do
+      index_singleton(session, collection, &Blogrolls.indexar/2)
+    end
+
+    :ok
   end
 
-  defp backfill_blogroll(session) do
-    case pds().get_record(session, session.did, @blogroll, "self") do
-      {:ok, record} -> index_singleton(session.did, record, &Blogrolls.indexar/2)
-      {:error, _ausente} -> :ok
+  defp backfill_records(session) do
+    Enum.each(
+      [
+        {:prosa, &Prosas.indexar/2},
+        {:follow, &Follows.indexar/2},
+        {:recado, &Recados.indexar/2},
+        {:depoimento, &Depoimentos.indexar/2}
+      ],
+      fn {kind, indexar} ->
+        for collection <- Collections.all(kind) do
+          backfill(session, collection, indexar)
+        end
+      end
+    )
+  end
+
+  # só leitura: config/blogroll existentes (escritos em outro cliente,
+  # ou antes de uma reinstalação) voltam pro índice; ausente não é erro
+  # nem vira escrita, o record nasce na primeira arrumação
+  defp index_singleton(session, collection, indexar) do
+    case pds().get_record(session, session.did, collection, "self") do
+      {:ok, %{value: value}} when is_map(value) -> index_singleton_value(session.did, value, indexar)
+      _ausente_ou_sem_valor -> :ok
     end
   end
 
   # Singleton pode não existir ou vir sem o valor decodificado: não é erro.
-  defp index_singleton(did, %{value: value}, indexar) when is_map(value) do
+  defp index_singleton_value(did, value, indexar) do
     case indexar.(did, %{value: value}) do
       {:ok, _indexado} -> :ok
       {:error, _fora_do_indice} -> :ok
     end
   end
-
-  defp index_singleton(_did, _sem_valor, _indexar), do: :ok
 
   defp backfill(session, collection, indexar, cursor \\ nil) do
     opts = if cursor, do: [limit: 100, cursor: cursor], else: [limit: 100]

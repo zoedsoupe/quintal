@@ -6,6 +6,24 @@ defmodule QuintalWeb.OAuthControllerTest do
   alias Quintal.Auth.Mock
   alias Quintal.Repo
 
+  @legacy_collections [
+    "place.quintal.feed.prosa",
+    "place.quintal.canto.config",
+    "place.quintal.canto.blogroll",
+    "place.quintal.canto.depoimento",
+    "place.quintal.canto.recado",
+    "place.quintal.graph.follow"
+  ]
+
+  @current_collections [
+    "br.blog.quintal.feed.prosa",
+    "br.blog.quintal.canto.config",
+    "br.blog.quintal.canto.blogroll",
+    "br.blog.quintal.canto.depoimento",
+    "br.blog.quintal.canto.recado",
+    "br.blog.quintal.graph.follow"
+  ]
+
   setup :verify_on_exit!
 
   describe "GET /oauth/client-metadata.json" do
@@ -14,12 +32,22 @@ defmodule QuintalWeb.OAuthControllerTest do
       body = json_response(conn, 200)
 
       config = Application.fetch_env!(:quintal, Quintal.Auth.ProtoRune)
+      scope = body["scope"]
 
       assert body["client_id"] == Keyword.fetch!(config, :client_id)
       assert body["redirect_uris"] == [Keyword.fetch!(config, :redirect_uri)]
-      assert body["scope"] == Keyword.fetch!(config, :scope)
-      assert body["scope"] =~ "place.quintal"
-      refute body["scope"] =~ "bsky"
+      assert scope == Keyword.fetch!(config, :scope)
+      assert scope =~ "atproto"
+      refute scope =~ "bsky"
+
+      for collection <- @legacy_collections ++ @current_collections do
+        assert "repo:#{collection}" in String.split(scope)
+      end
+
+      for blob <- ~w(image/jpeg image/png image/webp audio/mpeg audio/mp4 audio/ogg audio/webm audio/wav) do
+        assert "blob:#{blob}" in String.split(scope)
+      end
+
       assert body["dpop_bound_access_tokens"] == true
       assert body["token_endpoint_auth_method"] == "none"
     end

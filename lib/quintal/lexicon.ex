@@ -1,9 +1,10 @@
 defmodule Quintal.Lexicon do
   @moduledoc """
-  Valida records contra os lexicons `place.quintal.*` antes da escrita
-  no pds: falhar cedo, falhar em casa (spec 9.4). Os schemas lidos são
-  os mesmos arquivos servidos em `quintal.blog.br/lexicons/`: fonte
-  única, nada de schema duplicado em código.
+  Valida records contra os lexicons `br.blog.quintal.*` (correntes) e
+  `place.quintal.*` (legados, pinados para leitura) antes da escrita no
+  pds: falhar cedo, falhar em casa (spec 9.4). Os schemas lidos são os
+  mesmos arquivos servidos em `quintal.blog.br/lexicons/`: fonte única,
+  nada de schema duplicado em código.
 
   Cobre o que os nossos lexicons usam: `required`, `string` (format,
   maxGraphemes, maxLength, knownValues), `array` (maxLength, items de

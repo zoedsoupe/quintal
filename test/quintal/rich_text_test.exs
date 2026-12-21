@@ -16,14 +16,28 @@ defmodule Quintal.RichTextTest do
     assert RichText.facets("bom dia, quintal") == []
   end
 
+  test "emite a namespace atual e não a legada" do
+    facets = RichText.facets("**bold** e `c`")
+
+    assert facets != []
+
+    assert Enum.all?(facets, fn %{"features" => [feature | _]} ->
+             String.starts_with?(feature["$type"], "br.blog.quintal.richtext.facet#")
+           end)
+
+    refute Enum.any?(facets, fn %{"features" => [feature | _]} ->
+             String.starts_with?(feature["$type"], "place.quintal.richtext.facet#")
+           end)
+  end
+
   test "ênfase cobre o miolo, nunca os markers" do
     texto = "**bold** e *it* ~~ris~~ `c`"
     facets = RichText.facets(texto)
 
-    assert range(facet(facets, "place.quintal.richtext.facet#bold")) == {2, 6}
-    assert range(facet(facets, "place.quintal.richtext.facet#italic")) == {12, 14}
-    assert range(facet(facets, "place.quintal.richtext.facet#strike")) == {18, 21}
-    assert range(facet(facets, "place.quintal.richtext.facet#code")) == {25, 26}
+    assert range(facet(facets, "br.blog.quintal.richtext.facet#bold")) == {2, 6}
+    assert range(facet(facets, "br.blog.quintal.richtext.facet#italic")) == {12, 14}
+    assert range(facet(facets, "br.blog.quintal.richtext.facet#strike")) == {18, 21}
+    assert range(facet(facets, "br.blog.quintal.richtext.facet#code")) == {25, 26}
   end
 
   test "byte ranges são UTF-8: acento e emoji antes não deslocam" do
@@ -31,14 +45,14 @@ defmodule Quintal.RichTextTest do
     facets = RichText.facets(texto)
 
     # "éé " são 5 bytes, "**" mais 2: bó começa no 7 e tem 3 bytes
-    assert range(facet(facets, "place.quintal.richtext.facet#bold")) == {7, 10}
+    assert range(facet(facets, "br.blog.quintal.richtext.facet#bold")) == {7, 10}
   end
 
   test "range multilinha atravessa quebras de linha" do
     texto = "linha 1\n\n**bold\nmultilinha**"
     facets = RichText.facets(texto)
 
-    {s, e} = range(facet(facets, "place.quintal.richtext.facet#bold"))
+    {s, e} = range(facet(facets, "br.blog.quintal.richtext.facet#bold"))
     assert String.slice(texto, 0, s) =~ ~r/\*\*$/
     assert binary_part(texto, s, e - s) == "bold\nmultilinha"
   end

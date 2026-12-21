@@ -2,19 +2,30 @@ defmodule Quintal.Ingestao do
   @moduledoc """
   O consumidor do jetstream (spec 8.1 e 9.5; marco m2).
 
-  Assina `ProtoRune.Jetstream` filtrando as coleções `place.quintal.*`
-  no servidor (ao contrário do firehose cru, só o que é do quintal
-  chega aqui), mais os eventos de identidade, e mantém o índice
-  postgres em sincronia:
+  Assina `ProtoRune.Jetstream` filtrando as coleções atuais
+  (`br.blog.quintal.*`) e legadas (`place.quintal.*`) no servidor (ao
+  contrário do firehose cru, só o que é do quintal chega aqui), mais os
+  eventos de identidade, e mantém o índice postgres em sincronia:
 
     * create/update de prosa, follow, recado e depoimento viram upsert
       idempotente por uri: a escrita otimista e o eco do stream são o
       mesmo evento chegando duas vezes (spec 8.2). blogroll e
-      canto.config são records únicos (`literal:self`), upsert por dono;
+      canto.config são records únicos (`literal:self`), upsert por dono.
+      As duas coleções caem nas mesmas funções de indexação, preservando
+      a AT URI original do record (os antigos continuam com
+      `place.quintal.*`). Como o índice não guarda a origem, um replay
+      legado de singleton ou follow só entra quando a pessoa ainda não
+      tem linha indexada; sem current, o legado continua visível. No
+      caso de follow, a guarda só se aplica quando a linha do mesmo
+      seguidor/seguido já usa a URI da coleção atual, para que um update
+      legado atrasado não troque a URI current por legacy;
     * deletes removem a linha do índice (hard delete, como o m1 já faz
       pela interface; os tombstones do spec 8.5 entram quando as threads
       de resposta forem renderizadas). delete de canto.config é
-      ignorado: sem config, o canto fica no padrão;
+      ignorado nas duas coleções: sem config, o canto fica no padrão.
+      delete do blogroll legado também é ignorado, para não derrubar o
+      blogroll atual que o canto mostra; só o delete da coleção atual
+      limpa o índice;
     * eventos `identity` atualizam a tabela de identidades.
 
   O cursor (`time_us` do último evento) é persistido na tabela
@@ -36,13 +47,17 @@ defmodule Quintal.Ingestao do
   alias ProtoRune.Jetstream.Event
   alias Quintal.Blogroll
   alias Quintal.Blogrolls
+  alias Quintal.Canto
   alias Quintal.Cantos
+  alias Quintal.Collections
   alias Quintal.Depoimentos
   alias Quintal.FirehoseCursor
+  alias Quintal.Follow
   alias Quintal.Follows
   alias Quintal.Identidade
   alias Quintal.Prosas
   alias Quintal.Recados
+  alias Quintal.Record
   alias Quintal.Repo
 
   require Logger
@@ -51,14 +66,7 @@ defmodule Quintal.Ingestao do
   @persist_interval 5_000
   @cursor_row_id 1
 
-  @follow "place.quintal.graph.follow"
-  @prosa "place.quintal.feed.prosa"
-  @recado "place.quintal.canto.recado"
-  @depoimento "place.quintal.canto.depoimento"
-  @blogroll "place.quintal.canto.blogroll"
-  @canto_config "place.quintal.canto.config"
-
-  @collections [@prosa, @follow, @recado, @depoimento, @blogroll, @canto_config]
+  @collections Collections.all()
 
   # 2024-01-01 em microssegundos: abaixo disso o cursor persistido é um
   # seq do firehose antigo, sem sentido como time_us, então retoma do live
@@ -143,50 +151,126 @@ defmodule Quintal.Ingestao do
   defp process(_event), do: :ok
 
   defp process_commit(%Event{operation: :delete} = event) do
-    uri = "at://#{event.did}/#{event.collection}/#{event.rkey}"
+    uri = event_uri(event)
 
-    case event.collection do
-      @prosa -> Prosas.desindexar(uri)
-      @follow -> Follows.desindexar(uri)
-      @recado -> Recados.desindexar(uri)
-      @depoimento -> Depoimentos.desindexar(uri)
-      @blogroll -> Repo.delete_all(from b in Blogroll, where: b.dono_did == ^event.did)
+    case Collections.kind(event.collection) do
+      {:ok, :prosa} -> Prosas.desindexar(uri)
+      {:ok, :follow} -> Follows.desindexar(uri)
+      {:ok, :recado} -> Recados.desindexar(uri)
+      {:ok, :depoimento} -> Depoimentos.desindexar(uri)
+      {:ok, :blogroll} -> delete_blogroll(event)
       # delete de canto.config: sem config o canto fica no padrão, nada a fazer
-      @canto_config -> :ok
-      _outra_colecao -> :ok
+      {:ok, :canto_config} -> :ok
+      :error -> :ok
     end
 
     :ok
   end
 
   defp process_commit(%Event{} = event) do
-    uri = "at://#{event.did}/#{event.collection}/#{event.rkey}"
+    uri = event_uri(event)
 
-    case event.collection do
-      @prosa ->
+    case Collections.kind(event.collection) do
+      {:ok, :prosa} ->
         with %{} = record <- record(event), do: Prosas.indexar(event.did, %{uri: uri, cid: event.cid, value: record})
 
-      @follow ->
-        with %{} = record <- record(event), do: Follows.indexar(event.did, %{uri: uri, value: record})
+      {:ok, :follow} ->
+        with %{} = record <- record(event),
+             :ok <- aceita_follow(event) do
+          Follows.indexar(event.did, %{uri: uri, value: record})
+        end
 
-      @recado ->
+      {:ok, :recado} ->
         with %{} = record <- record(event), do: Recados.indexar(event.did, %{uri: uri, value: record})
 
-      @depoimento ->
+      {:ok, :depoimento} ->
         with %{} = record <- record(event), do: Depoimentos.indexar(event.did, %{uri: uri, value: record})
 
-      @blogroll ->
-        with %{} = record <- record(event), do: Blogrolls.indexar(event.did, %{value: record})
+      {:ok, :blogroll} ->
+        with %{} = record <- record(event),
+             :ok <- aceita_singleton(:blogroll, event) do
+          Blogrolls.indexar(event.did, %{value: record})
+        end
 
-      @canto_config ->
-        with %{} = record <- record(event), do: Cantos.indexar(event.did, %{value: record})
+      {:ok, :canto_config} ->
+        with %{} = record <- record(event),
+             :ok <- aceita_singleton(:canto_config, event) do
+          Cantos.indexar(event.did, %{value: record})
+        end
 
-      _outra_colecao ->
+      :error ->
         :ok
     end
 
     :ok
   end
+
+  # O blogroll legado não é mais escrito e não é copiado para o atual:
+  # apagar o record antigo não pode limpar a lista que o canto mostra
+  # hoje. Só o delete do blogroll atual limpa o índice.
+  defp delete_blogroll(%Event{collection: collection, did: did}) do
+    if collection == Collections.current(:blogroll) do
+      Repo.delete_all(from b in Blogroll, where: b.dono_did == ^did)
+    end
+
+    :ok
+  end
+
+  # O índice não guarda a coleção de origem dos singletons. Depois que
+  # existe linha, um create/update legado pode ser um replay antigo e
+  # não pode sobrescrever o que a coleção atual (bootstrap ou escrita
+  # nova) já indexou. Sem linha, o legado entra e continua visível até
+  # a coleção atual existir.
+  defp aceita_singleton(kind, %Event{collection: collection, did: did}) do
+    if collection == Collections.legacy(kind) and singleton_indexado?(kind, did) do
+      :ignore
+    else
+      :ok
+    end
+  end
+
+  # Um follow é único por (seguidor, seguido), mas o índice guarda só
+  # uma URI. Se a linha já veio da coleção atual, um create/update
+  # legado atrasado não pode trocar essa URI: um delete legado posterior
+  # apagaria o follow current por engano. Sem linha current, o legado
+  # indexa normalmente e continua visível.
+  defp aceita_follow(%Event{collection: collection, did: did, record: record}) do
+    if collection == Collections.legacy(:follow) and current_follow_indexado?(did, record) do
+      :ignore
+    else
+      :ok
+    end
+  end
+
+  defp current_follow_indexado?(did, record) do
+    case Record.campo(record, :subject) do
+      subject when is_binary(subject) ->
+        current_prefix = "at://#{did}/#{Collections.current(:follow)}/"
+
+        from(f in Follow,
+          where: f.seguidor_did == ^did and f.seguido_did == ^subject,
+          select: f.uri
+        )
+        |> Repo.one()
+        |> case do
+          uri when is_binary(uri) -> String.starts_with?(uri, current_prefix)
+          _ -> false
+        end
+
+      _ ->
+        false
+    end
+  end
+
+  defp singleton_indexado?(:blogroll, did) do
+    Repo.exists?(from b in Blogroll, where: b.dono_did == ^did)
+  end
+
+  defp singleton_indexado?(:canto_config, did) do
+    Repo.exists?(from c in Canto, where: c.dono_did == ^did)
+  end
+
+  defp event_uri(%Event{did: did, collection: collection, rkey: rkey}), do: "at://#{did}/#{collection}/#{rkey}"
 
   defp record(%Event{record: nil} = event) do
     Logger.warning("[#{__MODULE__}] record ausente no commit de #{event.did} (#{event.collection}/#{event.rkey})")

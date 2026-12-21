@@ -37,13 +37,13 @@ defmodule Quintal.CantosTest do
 
   describe "arrumar/2" do
     test "canto novo cai no padrão: tema papel, todos os blocos", %{session: session} do
-      expect(PDSMock, :put_record, fn _session, "place.quintal.canto.config", "self", record, _opts ->
+      expect(PDSMock, :put_record, fn _session, "br.blog.quintal.canto.config", "self", record, _opts ->
         assert record["tema"] == "papel"
         assert record["blocos"] == ~w(prosas recados quem-eu-leio)
         refute Map.has_key?(record, "cor")
         assert {:ok, _, _} = DateTime.from_iso8601(record["updatedAt"])
 
-        {:ok, %{uri: "at://did:plc:alice/place.quintal.canto.config/self", cid: "bafy"}}
+        {:ok, %{uri: "at://did:plc:alice/br.blog.quintal.canto.config/self", cid: "bafy"}}
       end)
 
       assert {:ok, canto} = Cantos.arrumar(session, %{bio: "escrevo sobre elixir"})
@@ -62,13 +62,13 @@ defmodule Quintal.CantosTest do
           }
         })
 
-      expect(PDSMock, :put_record, fn _session, "place.quintal.canto.config", "self", record, _opts ->
+      expect(PDSMock, :put_record, fn _session, "br.blog.quintal.canto.config", "self", record, _opts ->
         assert record["tema"] == "madrugada"
         assert record["blocos"] == ~w(prosas recados)
         assert record["bio"] == "coruja"
         assert record["cor"] == "#ff6fb5"
 
-        {:ok, %{uri: "at://did:plc:alice/place.quintal.canto.config/self", cid: "bafy"}}
+        {:ok, %{uri: "at://did:plc:alice/br.blog.quintal.canto.config/self", cid: "bafy"}}
       end)
 
       assert {:ok, canto} = Cantos.arrumar(session, %{cor: "#ff6fb5"})
@@ -88,11 +88,11 @@ defmodule Quintal.CantosTest do
           }
         })
 
-      expect(PDSMock, :put_record, fn _session, "place.quintal.canto.config", "self", record, _opts ->
+      expect(PDSMock, :put_record, fn _session, "br.blog.quintal.canto.config", "self", record, _opts ->
         refute Map.has_key?(record, "cor")
         assert record["tema"] == "gloss"
 
-        {:ok, %{uri: "at://did:plc:alice/place.quintal.canto.config/self", cid: "bafy"}}
+        {:ok, %{uri: "at://did:plc:alice/br.blog.quintal.canto.config/self", cid: "bafy"}}
       end)
 
       assert {:ok, canto} = Cantos.arrumar(session, %{"cor" => ""})
@@ -100,8 +100,8 @@ defmodule Quintal.CantosTest do
     end
 
     test "aceita chaves string", %{session: session} do
-      stub(PDSMock, :put_record, fn _session, _collection, _rkey, _record, _opts ->
-        {:ok, %{uri: "at://did:plc:alice/place.quintal.canto.config/self", cid: "bafy"}}
+      expect(PDSMock, :put_record, fn _session, "br.blog.quintal.canto.config", "self", _record, _opts ->
+        {:ok, %{uri: "at://did:plc:alice/br.blog.quintal.canto.config/self", cid: "bafy"}}
       end)
 
       assert {:ok, canto} = Cantos.arrumar(session, %{"tema" => "gloss", "blocos" => ~w(recados)})
@@ -124,9 +124,9 @@ defmodule Quintal.CantosTest do
     test "avatar entra no record e volta pro índice", %{session: session} do
       blob = %{"$type" => "blob", "ref" => %{"$link" => "bafyfoto"}, "mimeType" => "image/png", "size" => 1234}
 
-      expect(PDSMock, :put_record, fn _session, "place.quintal.canto.config", "self", record, _opts ->
+      expect(PDSMock, :put_record, fn _session, "br.blog.quintal.canto.config", "self", record, _opts ->
         assert record["avatar"] == blob
-        {:ok, %{uri: "at://did:plc:alice/place.quintal.canto.config/self", cid: "bafy"}}
+        {:ok, %{uri: "at://did:plc:alice/br.blog.quintal.canto.config/self", cid: "bafy"}}
       end)
 
       assert {:ok, canto} = Cantos.arrumar(session, %{avatar: blob})
@@ -147,9 +147,9 @@ defmodule Quintal.CantosTest do
           }
         })
 
-      expect(PDSMock, :put_record, fn _session, "place.quintal.canto.config", "self", record, _opts ->
+      expect(PDSMock, :put_record, fn _session, "br.blog.quintal.canto.config", "self", record, _opts ->
         refute Map.has_key?(record, "avatar")
-        {:ok, %{uri: "at://did:plc:alice/place.quintal.canto.config/self", cid: "bafy"}}
+        {:ok, %{uri: "at://did:plc:alice/br.blog.quintal.canto.config/self", cid: "bafy"}}
       end)
 
       assert {:ok, canto} = Cantos.arrumar(session, %{avatar: nil})
