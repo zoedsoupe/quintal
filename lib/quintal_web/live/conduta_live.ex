@@ -100,7 +100,7 @@ defmodule QuintalWeb.CondutaLive do
         <p>
           viu algo que machuca o quintal? me conta: deixa um recado no
           <.link navigate={~p"/canto/zoedsoupe.zeetech.io"}>canto da administração</.link>
-          ou manda um email para <a href="mailto:zoey.spessanha@zeetech.io">zoey.spessanha@zeetech.io</a>.
+          ou manda um email para <a href="mailto:zoey@zeetech.io">zoey@zeetech.io</a>.
           cada denúncia é lida por uma pessoa, com calma, sem robô e sem resposta automática.
         </p>
 

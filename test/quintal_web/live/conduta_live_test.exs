@@ -11,7 +11,7 @@ defmodule QuintalWeb.CondutaLiveTest do
     assert html =~ "moderação"
     assert html =~ "denunciar"
     assert html =~ "/canto/zoedsoupe.zeetech.io"
-    assert html =~ "mailto:zoey.spessanha@zeetech.io"
+    assert html =~ "mailto:zoey@zeetech.io"
   end
 
   test "nomeia a transfobia explicitamente", %{conn: conn} do
